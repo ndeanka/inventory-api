@@ -41,3 +41,8 @@ management:
 logging:
   level:
     com.ndeanka.inventory: INFO
+
+app:
+  security:
+    username: ${API_USERNAME:demo}
+    password: ${API_PASSWORD:demo}

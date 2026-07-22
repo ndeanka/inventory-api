@@ -35,6 +35,8 @@ services:
       DATABASE_PASSWORD: inventory
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      API_USERNAME: demo
+      API_PASSWORD: demo
     depends_on:
       db:
         condition: service_healthy

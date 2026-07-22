@@ -14,6 +14,7 @@ Not client code — a clean reference for inventory-style domain work (SKU, stoc
 | Redis cache on `GET /items/{id}` | Hot reads stay cheap; writes evict so stock does not go stale in cache |
 | `open-in-view: false` | Controllers never accidentally trigger lazy loads mid-response |
 | Typed DTOs + validation | API contract stays clear; bad payloads fail at the edge |
+| HTTP Basic on `/api/**` | Stateless auth at the edge; health stays public for probes |
 | Docker Compose | Same Postgres/Redis topology locally and in demos |
 
 ## Run locally
@@ -24,7 +25,9 @@ docker compose up --build
 
 API: `http://localhost:8080`
 
-Health: `http://localhost:8080/actuator/health`
+Health (open): `http://localhost:8080/actuator/health`
+
+Default demo credentials: `demo` / `demo` (override with `API_USERNAME` / `API_PASSWORD`).
 
 ### Without rebuilding the app image
 
@@ -34,6 +37,8 @@ docker compose up -d db redis
 ```
 
 ## API
+
+All `/api/**` routes require HTTP Basic auth. Actuator health/info stay open.
 
 | Method | Path | Notes |
 | :--- | :--- | :--- |
@@ -46,7 +51,7 @@ docker compose up -d db redis
 ### Example
 
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/items \
+curl -s -u demo:demo -X POST http://localhost:8080/api/v1/items \
   -H 'Content-Type: application/json' \
   -d '{
     "sku": "SKU-100",
