@@ -6,33 +6,6 @@ Public showcase of how I structure a small **production-shaped** Spring Boot API
 
 Not client code — a clean reference for inventory-style domain work (SKU, stock, price) with the same patterns I use on larger systems.
 
-## Ecosystem (same portfolio)
-
-| Piece | Repo | Role |
-| :--- | :--- | :--- |
-| API (this repo) | [inventory-api](https://github.com/ndeanka/inventory-api) | Source of truth for items |
-| Admin UI | [inventory-admin](https://github.com/ndeanka/inventory-admin) | Angular stock desk → this API |
-| Async jobs | [inventory-jobs](https://github.com/ndeanka/inventory-jobs) | Laravel + RabbitMQ `stock.adjusted` |
-| Go learning | [sku-service](https://github.com/ndeanka/sku-service) | SKU lookup proxy → this API |
-
-### Suggested local order
-
-```bash
-# 1) API
-docker compose up --build
-
-# 2) UI (another terminal)
-cd ../inventory-admin && npm start
-
-# 3) Go lookup
-cd ../sku-service && INVENTORY_API_BASE=http://localhost:8080 go run ./cmd/server
-
-# 4) Jobs
-cd ../inventory-jobs && docker compose up -d
-php -n artisan inventory:consume-stock-adjusted
-# publish: php -n artisan inventory:publish-stock-adjusted SKU-100 -1 --reason=demo
-```
-
 ## Why these choices
 
 | Decision | Rationale |
