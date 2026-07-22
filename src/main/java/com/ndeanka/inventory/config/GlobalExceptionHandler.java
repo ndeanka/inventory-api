@@ -29,10 +29,9 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ApiError> validation(
       MethodArgumentNotValidException ex, HttpServletRequest request) {
-    List<String> details =
-        ex.getBindingResult().getFieldErrors().stream()
-            .map(err -> err.getField() + ": " + err.getDefaultMessage())
-            .toList();
+    List<String> details = ex.getBindingResult().getFieldErrors().stream()
+        .map(err -> err.getField() + ": " + err.getDefaultMessage())
+        .toList();
     return error(HttpStatus.BAD_REQUEST, "Validation failed", request.getRequestURI(), details);
   }
 
@@ -47,9 +46,8 @@ public class GlobalExceptionHandler {
 
   private static ResponseEntity<ApiError> error(
       HttpStatus status, String message, String path, List<String> details) {
-    ApiError body =
-        new ApiError(
-            Instant.now(), status.value(), status.getReasonPhrase(), message, path, details);
+    ApiError body = new ApiError(
+        Instant.now(), status.value(), status.getReasonPhrase(), message, path, details);
     return ResponseEntity.status(status).body(body);
   }
 }

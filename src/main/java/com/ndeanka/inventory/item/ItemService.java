@@ -38,8 +38,7 @@ public class ItemService {
     if (items.existsBySku(sku)) {
       throw new ConflictException("SKU already exists: " + sku);
     }
-    Item item =
-        new Item(sku, request.name().trim(), request.quantityOnHand(), request.unitPrice());
+    Item item = new Item(sku, request.name().trim(), request.quantityOnHand(), request.unitPrice());
     return ItemResponse.from(items.save(item));
   }
 

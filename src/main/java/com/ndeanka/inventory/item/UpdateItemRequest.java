@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 public record UpdateItemRequest(
-    @NotBlank @Size(max = 200) String name,
-    @Min(0) int quantityOnHand,
-    @NotNull @DecimalMin("0.00") BigDecimal unitPrice) {}
+        @NotBlank @Size(max = 200) String name,
+        @Min(0) int quantityOnHand,
+        @NotNull @DecimalMin("0.00") BigDecimal unitPrice) {
+}

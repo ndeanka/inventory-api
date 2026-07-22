@@ -27,17 +27,17 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 @ExtendWith(MockitoExtension.class)
 class ItemControllerTest {
 
-  @Mock private ItemService items;
+  @Mock
+  private ItemService items;
 
   private MockMvc mockMvc;
 
   @BeforeEach
   void setUp() {
-    mockMvc =
-        MockMvcBuilders.standaloneSetup(new ItemController(items))
-            .setControllerAdvice(new GlobalExceptionHandler())
-            .setMessageConverters(new JacksonJsonHttpMessageConverter())
-            .build();
+    mockMvc = MockMvcBuilders.standaloneSetup(new ItemController(items))
+        .setControllerAdvice(new GlobalExceptionHandler())
+        .setMessageConverters(new JacksonJsonHttpMessageConverter())
+        .build();
   }
 
   @Test
@@ -55,13 +55,13 @@ class ItemControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
-                    {
-                      "sku": "SKU-100",
-                      "name": "Amoxicillin 500mg",
-                      "quantityOnHand": 120,
-                      "unitPrice": 4.50
-                    }
-                    """))
+                        {
+                          "sku": "SKU-100",
+                          "name": "Amoxicillin 500mg",
+                          "quantityOnHand": 120,
+                          "unitPrice": 4.50
+                        }
+                        """))
         .andExpect(status().isCreated())
         .andExpect(header().string("Location", "/api/v1/items/" + id))
         .andExpect(jsonPath("$.sku").value("SKU-100"));
@@ -92,13 +92,13 @@ class ItemControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
-                    {
-                      "sku": "SKU-DUP",
-                      "name": "Ibuprofen",
-                      "quantityOnHand": 10,
-                      "unitPrice": 1.25
-                    }
-                    """))
+                        {
+                          "sku": "SKU-DUP",
+                          "name": "Ibuprofen",
+                          "quantityOnHand": 10,
+                          "unitPrice": 1.25
+                        }
+                        """))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.message").value("SKU already exists: SKU-DUP"));
   }

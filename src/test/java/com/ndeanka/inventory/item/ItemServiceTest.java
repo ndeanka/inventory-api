@@ -19,18 +19,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class ItemServiceTest {
 
-  @Mock private ItemRepository repository;
+  @Mock
+  private ItemRepository repository;
 
-  @InjectMocks private ItemService service;
+  @InjectMocks
+  private ItemService service;
 
   @Test
   void createNormalizesSkuAndPersists() {
     when(repository.existsBySku("SKU-100")).thenReturn(false);
     when(repository.save(any(Item.class))).thenAnswer(inv -> inv.getArgument(0));
 
-    ItemResponse response =
-        service.create(
-            new CreateItemRequest(" sku-100 ", " Amoxicillin ", 5, new BigDecimal("2.00")));
+    ItemResponse response = service.create(
+        new CreateItemRequest(" sku-100 ", " Amoxicillin ", 5, new BigDecimal("2.00")));
 
     assertThat(response.sku()).isEqualTo("SKU-100");
     assertThat(response.name()).isEqualTo("Amoxicillin");
@@ -45,9 +46,8 @@ class ItemServiceTest {
     when(repository.existsBySku("SKU-100")).thenReturn(true);
 
     assertThatThrownBy(
-            () ->
-                service.create(
-                    new CreateItemRequest("SKU-100", "X", 1, new BigDecimal("1.00"))))
+        () -> service.create(
+            new CreateItemRequest("SKU-100", "X", 1, new BigDecimal("1.00"))))
         .isInstanceOf(ConflictException.class);
   }
 

@@ -35,7 +35,8 @@ public class Item {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
-  protected Item() {}
+  protected Item() {
+  }
 
   public Item(String sku, String name, int quantityOnHand, BigDecimal unitPrice) {
     this.id = UUID.randomUUID();
