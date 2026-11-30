@@ -8,8 +8,12 @@ import com.ndeanka.inventory.item.dtos.ItemPage;
 import com.ndeanka.inventory.item.dtos.ItemResponse;
 import com.ndeanka.inventory.item.dtos.UpdateItemRequest;
 import com.ndeanka.inventory.item.entities.Item;
+import com.ndeanka.inventory.item.entities.StockMovement;
+import com.ndeanka.inventory.item.entities.StockMovementReason;
 import com.ndeanka.inventory.item.repositories.ItemRepository;
 import com.ndeanka.inventory.item.repositories.ItemSpecifications;
+import com.ndeanka.inventory.item.repositories.StockMovementRepository;
+import com.ndeanka.inventory.tenancy.TenantContextHolder;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -28,13 +32,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class ItemServiceImpl implements ItemService {
 
   static final String CACHE_ITEMS = "items";
+  static final String ITEM_CACHE_KEY =
+      "@tenantContextHolder.requireOrganizationId().toString() + ':' + #id.toString()";
 
   private final ItemRepository items;
+  private final StockMovementRepository movements;
+  private final TenantContextHolder tenants;
 
   @Override
   @Transactional(readOnly = true)
   public ItemPage list(CatalogQuery query) {
-    Specification<Item> spec = ItemSpecifications.matching(query);
+    UUID organizationId = tenants.requireOrganizationId();
+    Specification<Item> spec = ItemSpecifications.matching(query, organizationId);
     Page<Item> result = items.findAll(spec, pageable(query));
     if (result.getTotalPages() > 0 && query.page() > result.getTotalPages()) {
       query = query.onPage(result.getTotalPages());
@@ -63,7 +72,7 @@ public class ItemServiceImpl implements ItemService {
 
   @Override
   @Transactional(readOnly = true)
-  @Cacheable(cacheNames = CACHE_ITEMS, key = "#id")
+  @Cacheable(cacheNames = CACHE_ITEMS, key = ITEM_CACHE_KEY)
   public ItemResponse getById(UUID id) {
     return ItemResponse.from(require(id));
   }
@@ -71,36 +80,63 @@ public class ItemServiceImpl implements ItemService {
   @Override
   @Transactional
   public ItemResponse create(CreateItemRequest request, String actor) {
+    UUID organizationId = tenants.requireOrganizationId();
     String sku = normalizeSku(request.sku());
-    if (items.existsBySkuAndDeletedAtIsNull(sku)) {
+    if (items.existsBySkuAndOrganizationIdAndDeletedAtIsNull(sku, organizationId)) {
       throw new ConflictException("SKU already exists: " + sku);
     }
-    Item item =
-        Item.create(
-            sku, request.name().trim(), request.quantityOnHand(), request.unitPrice(), actor);
-    return ItemResponse.from(items.saveAndFlush(item));
+    Item saved =
+        items.saveAndFlush(
+            Item.create(
+                organizationId,
+                sku,
+                request.name().trim(),
+                request.quantityOnHand(),
+                request.unitPrice(),
+                actor));
+    movements.save(
+        StockMovement.of(
+            organizationId,
+            saved.getId(),
+            saved.getQuantityOnHand(),
+            saved.getQuantityOnHand(),
+            StockMovementReason.OPENING,
+            actor));
+    return ItemResponse.from(saved);
   }
 
   @Override
   @Transactional
-  @CacheEvict(cacheNames = CACHE_ITEMS, key = "#id")
+  @CacheEvict(cacheNames = CACHE_ITEMS, key = ITEM_CACHE_KEY)
   public ItemResponse update(UUID id, UpdateItemRequest request, String actor) {
+    UUID organizationId = tenants.requireOrganizationId();
     Item item = require(id);
     if (item.getVersion() != request.version()) {
       throw new ConflictException("Item was changed by someone else. Reload and try again.");
     }
     String sku = normalizeSku(request.sku());
-    if (items.existsBySkuAndIdNotAndDeletedAtIsNull(sku, id)) {
+    if (items.existsBySkuAndOrganizationIdAndIdNotAndDeletedAtIsNull(sku, organizationId, id)) {
       throw new ConflictException("SKU already exists: " + sku);
     }
-    item.update(
-        sku, request.name().trim(), request.quantityOnHand(), request.unitPrice(), actor);
-    return ItemResponse.from(items.saveAndFlush(item));
+    int previousQuantity = item.getQuantityOnHand();
+    item.update(sku, request.name().trim(), request.quantityOnHand(), request.unitPrice(), actor);
+    Item saved = items.saveAndFlush(item);
+    if (saved.getQuantityOnHand() != previousQuantity) {
+      movements.save(
+          StockMovement.of(
+              organizationId,
+              saved.getId(),
+              saved.getQuantityOnHand() - previousQuantity,
+              saved.getQuantityOnHand(),
+              StockMovementReason.ADJUSTMENT,
+              actor));
+    }
+    return ItemResponse.from(saved);
   }
 
   @Override
   @Transactional
-  @CacheEvict(cacheNames = CACHE_ITEMS, key = "#id")
+  @CacheEvict(cacheNames = CACHE_ITEMS, key = ITEM_CACHE_KEY)
   public void delete(UUID id, String actor) {
     require(id).delete(actor);
   }
@@ -111,7 +147,7 @@ public class ItemServiceImpl implements ItemService {
 
   private Item require(UUID id) {
     return items
-        .findByIdAndDeletedAtIsNull(id)
+        .findByIdAndOrganizationIdAndDeletedAtIsNull(id, tenants.requireOrganizationId())
         .orElseThrow(() -> new ResourceNotFoundException("Item not found: " + id));
   }
 }

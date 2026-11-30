@@ -6,17 +6,18 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 
 public final class ItemSpecifications {
 
   private static final char LIKE_ESCAPE = '\\';
 
-  private ItemSpecifications() {
-  }
+  private ItemSpecifications() {}
 
-  public static Specification<Item> matching(CatalogQuery query) {
+  public static Specification<Item> matching(CatalogQuery query, UUID organizationId) {
     List<Specification<Item>> parts = new ArrayList<>();
+    parts.add((root, cq, cb) -> cb.equal(root.get("organizationId"), organizationId));
     parts.add((root, cq, cb) -> cb.isNull(root.get("deletedAt")));
     if (!query.search().isEmpty()) {
       parts.add(search(query.search()));

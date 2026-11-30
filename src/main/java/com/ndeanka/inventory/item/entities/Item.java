@@ -28,6 +28,9 @@ public class Item extends AuditStamp {
   @Column(nullable = false)
   private long version;
 
+  @Column(name = "organization_id", nullable = false, updatable = false)
+  private UUID organizationId;
+
   @Column(nullable = false, length = 64)
   private String sku;
 
@@ -41,8 +44,14 @@ public class Item extends AuditStamp {
   private BigDecimal unitPrice;
 
   public static Item create(
-      String sku, String name, int quantityOnHand, BigDecimal unitPrice, String actor) {
+      UUID organizationId,
+      String sku,
+      String name,
+      int quantityOnHand,
+      BigDecimal unitPrice,
+      String actor) {
     Item item = new Item();
+    item.organizationId = organizationId;
     item.sku = sku;
     item.name = name;
     item.quantityOnHand = quantityOnHand;

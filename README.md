@@ -46,6 +46,8 @@ cp application-local.example.yml application-local.yml   # gitignored; edit port
 
 All `/api/**` routes require HTTP Basic auth. Interactive docs: `/swagger-ui.html`, spec: `/v3/api-docs`.
 
+Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <uuid>`. If the user belongs to exactly one organization, the header can be omitted. A request for an organization the user does not belong to returns `403`. The app connects as the non-owner role `inventory_app`, and PostgreSQL row-level security enforces the isolation as a second layer. Databases created before this change need the role once: `psql -U postgres -d inventory -f docker/postgres/01-app-role.sql`.
+
 | Method | Path | Notes |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/items` | Search / filter / sort / page (below) |
