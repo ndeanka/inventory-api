@@ -12,6 +12,7 @@ Not client code — a clean reference for inventory-style domain work (SKU, stoc
 | :--- | :--- |
 | Flyway + `ddl-auto: validate` | Schema changes are explicit and reviewable; Hibernate does not invent the database |
 | Server-side catalog query | Search, stock/price filters, sorting and paging run in SQL (`Specification`), not in the client |
+| Audit stamp + soft delete | Every row records who created, changed or deleted it; deleted items stay for audit but leave the catalog |
 | `@Version` optimistic locking | Two people editing the same item cannot silently overwrite each other (`409`) |
 | Redis cache on `GET /items/{id}` | Hot reads stay cheap; writes evict. A Redis outage degrades to database reads |
 | `open-in-view: false` | Controllers never accidentally trigger lazy loads mid-response |
@@ -51,7 +52,7 @@ All `/api/**` routes require HTTP Basic auth. Interactive docs: `/swagger-ui.htm
 | `GET` | `/api/v1/items/{id}` | Cached in Redis (5m TTL) |
 | `POST` | `/api/v1/items` | Create (`201` + `Location`) |
 | `PATCH` | `/api/v1/items/{id}` | Update; send the `version` you loaded |
-| `DELETE` | `/api/v1/items/{id}` | Delete |
+| `DELETE` | `/api/v1/items/{id}` | Soft delete (row kept, SKU freed) |
 
 ### Catalog query
 
@@ -99,12 +100,18 @@ curl -s -u demo:demo 'http://localhost:8080/api/v1/items?q=amox&stock=in&sort=un
 
 ```text
 src/main/java/com/ndeanka/inventory/
-  item/       # entity, repo, specifications, service, controller, DTOs
-  config/     # security, cache, OpenAPI, exception mapping
-  common/     # domain errors + API error body
+  item/
+    controllers/   # REST endpoints
+    dtos/          # request/response records, catalog query
+    entities/      # JPA entities
+    repositories/  # Spring Data repositories + specifications
+    services/      # ItemService interface + ItemServiceImpl
+  config/          # security, cache, OpenAPI, exception mapping
+  common/          # AuditStamp, domain errors, API error body
 src/main/resources/db/migration/
   V1__create_items.sql
   V2__add_item_version.sql
+  V3__item_audit_and_soft_delete.sql
 ```
 
 ## Tests
