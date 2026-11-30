@@ -33,9 +33,10 @@ public class TenantResolutionFilter extends OncePerRequestFilter {
   public static final String ORGANIZATION_HEADER = "X-Organization-Id";
 
   public static final String ACCEPT_INVITATION_PATH = "/api/v1/invitations/accept";
+  public static final String ME_PATH = "/api/v1/me";
 
   private static final String API_PREFIX = "/api/";
-  private static final Set<String> TENANT_FREE_PATHS = Set.of(ACCEPT_INVITATION_PATH);
+  private static final Set<String> TENANT_FREE_PATHS = Set.of(ACCEPT_INVITATION_PATH, ME_PATH);
   private static final String NOT_A_MEMBER = "You are not a member of this organization";
   private static final String HEADER_REQUIRED = "X-Organization-Id header is required";
   private static final String HEADER_NOT_UUID = "X-Organization-Id must be a UUID";
