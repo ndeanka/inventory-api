@@ -49,6 +49,12 @@ Set `application-local.yml` to the `localhost:5436` database as in the example. 
 
 `application-local.yml` is read from the working directory. Without it, set `DATABASE_PASSWORD`, `API_PASSWORD` (and optionally `DATABASE_URL`, `DATABASE_USER`, `API_USERNAME`, `REDIS_HOST`, `REDIS_PORT`) as environment variables.
 
+### Redis in production
+
+- The cache is only an optimisation: permissions are checked before every cache read, and a Redis outage falls back to the database.
+- Use a private network, a password and TLS: `SPRING_DATA_REDIS_PASSWORD`, `SPRING_DATA_REDIS_SSL_ENABLED=true`.
+- Configure Redis with `maxmemory-policy allkeys-lru` and no persistence, since every entry can be rebuilt from PostgreSQL.
+
 ## API
 
 All `/api/**` routes require HTTP Basic auth. Interactive docs: `/swagger-ui.html`, spec: `/v3/api-docs`.
@@ -57,7 +63,7 @@ Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <
 | Method | Path | Notes |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/items` | Search / filter / sort / page (below) |
-| `GET` | `/api/v1/items/{id}` | Cached in Redis (5m TTL) |
+| `GET` | `/api/v1/items/{id}` | Cached in Redis per organization (30s TTL, `app.cache.items-ttl`) |
 | `POST` | `/api/v1/items` | Create (`201` + `Location`) |
 | `PATCH` | `/api/v1/items/{id}` | Update; send the `version` you loaded |
 | `DELETE` | `/api/v1/items/{id}` | Soft delete (row kept, SKU freed) |
