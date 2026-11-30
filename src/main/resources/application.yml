@@ -5,7 +5,7 @@ spring:
     import: optional:file:./application-local.yml
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/inventory}
-    username: ${DATABASE_USER:inventory}
+    username: ${DATABASE_USER:inventory_app}
     password: ${DATABASE_PASSWORD}
   jpa:
     open-in-view: false
@@ -23,6 +23,8 @@ spring:
       connect-timeout: 1s
   flyway:
     enabled: true
+    user: ${DATABASE_OWNER_USER:inventory}
+    password: ${DATABASE_OWNER_PASSWORD:inventory}
 
 server:
   port: ${PORT:8080}

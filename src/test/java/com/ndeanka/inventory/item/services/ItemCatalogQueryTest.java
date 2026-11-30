@@ -3,14 +3,21 @@ package com.ndeanka.inventory.item.services;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.ndeanka.inventory.PostgresTestConfig;
+import com.ndeanka.inventory.AbstractPostgresIT;
+import com.ndeanka.inventory.config.TenancyConfig;
 import com.ndeanka.inventory.item.dtos.CatalogQuery;
 import com.ndeanka.inventory.item.dtos.ItemPage;
 import com.ndeanka.inventory.item.dtos.ItemResponse;
 import com.ndeanka.inventory.item.entities.Item;
 import com.ndeanka.inventory.item.repositories.ItemRepository;
+import com.ndeanka.inventory.item.repositories.StockMovementRepository;
+import com.ndeanka.inventory.tenancy.AccessChecker;
+import com.ndeanka.inventory.tenancy.TenantContext;
+import com.ndeanka.inventory.tenancy.TenantContextHolder;
+import com.ndeanka.inventory.tenancy.entities.MembershipRole;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,25 +26,45 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.transaction.AfterTransaction;
+import org.springframework.test.context.transaction.BeforeTransaction;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(PostgresTestConfig.class)
+@Import(TenancyConfig.class)
 @ActiveProfiles("test")
-class ItemCatalogQueryTest {
+class ItemCatalogQueryTest extends AbstractPostgresIT {
 
-  @Autowired
-  private ItemRepository repository;
+  private static final UUID ORGANIZATION = UUID.fromString("11111111-1111-4111-8111-111111111111");
+  private static final UUID USER = UUID.fromString("22222222-2222-4222-8222-222222222222");
+
+  @Autowired private ItemRepository repository;
+  @Autowired private StockMovementRepository movements;
+  @Autowired private TenantContextHolder tenants;
 
   private ItemServiceImpl service;
 
+  @BeforeTransaction
+  public void bindOrganization() {
+    tenants.set(new TenantContext(ORGANIZATION, USER, MembershipRole.OWNER));
+  }
+
+  @AfterTransaction
+  public void unbindOrganization() {
+    tenants.clear();
+  }
+
   @BeforeEach
   void seed() {
-    service = new ItemServiceImpl(repository);
-    repository.saveAndFlush(Item.create("AMX-500", "Amoxicillin 500mg", 120, new BigDecimal("4.50"), "seed"));
-    repository.saveAndFlush(Item.create("IBU-200", "Ibuprofen 200mg", 3, new BigDecimal("1.25"), "seed"));
-    repository.saveAndFlush(Item.create("PCM-500", "Paracetamol 500mg", 0, new BigDecimal("0.80"), "seed"));
-    repository.saveAndFlush(Item.create("DISC-10%", "100% discount_pack", 5, new BigDecimal("9.99"), "seed"));
+    service = new ItemServiceImpl(repository, movements, tenants, new AccessChecker(tenants));
+    repository.saveAndFlush(item("AMX-500", "Amoxicillin 500mg", 120, "4.50"));
+    repository.saveAndFlush(item("IBU-200", "Ibuprofen 200mg", 3, "1.25"));
+    repository.saveAndFlush(item("PCM-500", "Paracetamol 500mg", 0, "0.80"));
+    repository.saveAndFlush(item("DISC-10%", "100% discount_pack", 5, "9.99"));
+  }
+
+  private static Item item(String sku, String name, int quantity, String price) {
+    return Item.create(ORGANIZATION, sku, name, quantity, new BigDecimal(price), "seed");
   }
 
   private List<String> skus(CatalogQuery query) {
@@ -84,8 +111,7 @@ class ItemCatalogQueryTest {
 
   @Test
   void pagesAreStableAndReportTheTotal() {
-    CatalogQuery first = CatalogQuery.of(null, null, null, null, "sku", "asc", "1", "5");
-    ItemPage page = service.list(first);
+    ItemPage page = service.list(CatalogQuery.of(null, null, null, null, "sku", "asc", "1", "5"));
     assertThat(page.total()).isEqualTo(4);
     assertThat(page.items()).hasSize(4);
 
@@ -96,9 +122,9 @@ class ItemCatalogQueryTest {
   }
 
   @Test
-  void skuIsUniqueInTheDatabase() {
+  void skuIsUniqueWithinAnOrganization() {
     assertThatThrownBy(
-        () -> repository.saveAndFlush(Item.create("AMX-500", "Duplicate", 1, BigDecimal.ONE, "seed")))
+            () -> repository.saveAndFlush(item("AMX-500", "Duplicate", 1, "1.00")))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
@@ -115,7 +141,7 @@ class ItemCatalogQueryTest {
     assertThat(skus(query("AMX", null, null, null, "sku"))).isEmpty();
     assertThat(service.list(query(null, null, null, null, "sku")).total()).isEqualTo(3);
 
-    repository.saveAndFlush(Item.create("AMX-500", "Amoxicillin v2", 1, BigDecimal.ONE, "seed"));
+    repository.saveAndFlush(item("AMX-500", "Amoxicillin v2", 1, "1.00"));
     assertThat(skus(query("AMX", null, null, null, "sku"))).containsExactly("AMX-500");
   }
 
@@ -124,7 +150,8 @@ class ItemCatalogQueryTest {
     Item item = repository.findAll().getFirst();
     long before = item.getVersion();
 
-    item.update(item.getSku(), item.getName(), item.getQuantityOnHand() + 1, item.getUnitPrice(), "tester");
+    item.update(
+        item.getSku(), item.getName(), item.getQuantityOnHand() + 1, item.getUnitPrice(), "tester");
     Item saved = repository.saveAndFlush(item);
 
     assertThat(saved.getVersion()).isEqualTo(before + 1);

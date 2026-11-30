@@ -21,24 +21,31 @@ Not client code — a clean reference for inventory-style domain work (SKU, stoc
 
 ## Run locally
 
-### Everything in Docker
+### In Docker, on the RedMIS infrastructure
+
+The API shares `jsc-postgres` (port 5436, database `inventory`) and `jsc-redis` with RedMIS and joins its `jsc-redmis_default` network.
 
 ```bash
-cp .env.example .env        # optional: change host ports
-docker compose up --build
+~/dev/jsc/jsc-redmis/scripts/docker-infra-up.sh   # once, if the infra is not running
+./scripts/docker-up.sh                            # prepares the database, builds and starts the API
+./scripts/docker-down.sh
 ```
 
-API: `http://localhost:8080` · Health: `/actuator/health` · Docs: `/swagger-ui.html`
+`docker-up.sh` runs `scripts/db-bootstrap.sh`, which creates the `inventory` owner role and database if missing and runs `docker/postgres/01-app-role.sql`, which creates the non-owner `inventory_app` role. Flyway then runs as the owner and the API runs as `inventory_app`.
 
-Compose sets demo credentials `demo` / `demo` for the container only.
+API: `http://localhost:8080` (override with `API_PORT`) · Health: `/actuator/health` · Docs: `/swagger-ui.html`
+
+Compose sets demo credentials `demo` / `demo`; copy `.env.example` to `.env` to change them.
 
 ### App on the host, infrastructure in Docker
 
 ```bash
-docker compose up -d db redis
+./scripts/db-bootstrap.sh                                # prepares the database only
 cp application-local.example.yml application-local.yml   # gitignored; edit ports/credentials
 ./mvnw spring-boot:run
 ```
+
+Set `application-local.yml` to the `localhost:5436` database as in the example. The example connects as `inventory_app` and migrates as `inventory`.
 
 `application-local.yml` is read from the working directory. Without it, set `DATABASE_PASSWORD`, `API_PASSWORD` (and optionally `DATABASE_URL`, `DATABASE_USER`, `API_USERNAME`, `REDIS_HOST`, `REDIS_PORT`) as environment variables.
 
@@ -46,6 +53,7 @@ cp application-local.example.yml application-local.yml   # gitignored; edit port
 
 All `/api/**` routes require HTTP Basic auth. Interactive docs: `/swagger-ui.html`, spec: `/v3/api-docs`.
 
+Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <uuid>`. If the user belongs to exactly one organization, the header can be omitted. A request for an organization the user does not belong to returns `403`. Roles: `OWNER` and `MANAGER` manage items and stock, `PHARMACIST` manages items and stock, `STAFF` adjusts stock only, `VIEWER` reads. A role that lacks the permission gets `403`. The app connects as the non-owner role `inventory_app`, and PostgreSQL row-level security enforces the isolation as a second layer.
 | Method | Path | Notes |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/items` | Search / filter / sort / page (below) |
