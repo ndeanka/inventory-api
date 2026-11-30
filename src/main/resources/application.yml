@@ -50,5 +50,9 @@ app:
       audience: ${APP_SECURITY_JWT_AUDIENCE}
       email-claim: ${APP_SECURITY_JWT_EMAIL_CLAIM:email}
       email-verified-claim: ${APP_SECURITY_JWT_EMAIL_VERIFIED_CLAIM:email_verified}
+  email:
+    from: ${APP_EMAIL_FROM:}
+    postmark-server-token: ${POSTMARK_SERVER_TOKEN:}
+    invitation-accept-url: ${APP_EMAIL_INVITATION_ACCEPT_URL:http://localhost:4200/accept-invitation}
   cache:
     items-ttl: PT30S

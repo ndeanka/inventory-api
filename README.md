@@ -59,7 +59,7 @@ Set `application-local.yml` to the `localhost:5436` database as in the example. 
 
 All `/api/**` routes require `Authorization: Bearer <access token>` from the identity provider. Interactive docs: `/swagger-ui.html`, spec: `/v3/api-docs`.
 
-Until invitations ship, a signed-in user can only call the API after a row exists in `users` (matching the token's `sub`) with an `ACTIVE` membership in an organization.
+A signed-in user can call the API only after accepting an invitation, or after the first owner is created with `scripts/create-first-owner.sql`.
 
 Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <uuid>`. If the user belongs to exactly one organization, the header can be omitted. A request for an organization the user does not belong to returns `403`. Roles: `OWNER` manages everything and invites owners; `MANAGER` manages items and stock and invites staff; `PHARMACIST` manages items and stock; `STAFF` adjusts stock only; `VIEWER` reads. A role that lacks the permission gets `403`. The app connects as the non-owner role `inventory_app`, and PostgreSQL row-level security enforces the isolation as a second layer.
 | Method | Path | Notes |
@@ -78,7 +78,17 @@ Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <
 
 Sign-up is invite-only. An invitation is valid for 7 days and single-use; only its SHA-256 hash is stored. Accepting requires the identity provider to send a **verified** email equal to the invited address, otherwise the API returns `403`. The claim names default to `email` and `email_verified`; for Auth0 access tokens, add a post-login Action that copies both into a namespaced claim and set `APP_SECURITY_JWT_EMAIL_CLAIM` and `APP_SECURITY_JWT_EMAIL_VERIFIED_CLAIM` to match.
 
-Email delivery is not configured yet. Creating an invitation returns `503` until an `InvitationMailer` implementation replaces `UnconfiguredInvitationMailer`, so no invitation is stored that nobody can receive.
+Invitations are emailed through **Postmark**. Set `POSTMARK_SERVER_TOKEN` and `APP_EMAIL_FROM` (a sender verified in Postmark) and `APP_EMAIL_INVITATION_ACCEPT_URL` (the admin page that reads `?token=`). Without a token, creating an invitation returns `503` and nothing is stored. A Postmark failure also returns `503` and rolls the invitation back.
+
+### First owner of a pharmacy
+
+Nobody can invite until an owner exists. Create the pharmacy and its owner once, using the owner's Auth0 user id (`sub`) and verified email:
+
+```bash
+docker exec -i jsc-postgres psql -U postgres -d inventory \
+  -v org_name='Pharmacy name' -v owner_sub='auth0|user-id' -v owner_email='owner@pharmacy.example' \
+  < scripts/create-first-owner.sql
+```
 
 ### Catalog query
 

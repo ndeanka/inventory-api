@@ -22,6 +22,9 @@ services:
       REDIS_PORT: 6379
       APP_SECURITY_JWT_ISSUER: ${APP_SECURITY_JWT_ISSUER:?set APP_SECURITY_JWT_ISSUER in .env}
       APP_SECURITY_JWT_AUDIENCE: ${APP_SECURITY_JWT_AUDIENCE:?set APP_SECURITY_JWT_AUDIENCE in .env}
+      APP_EMAIL_FROM: ${APP_EMAIL_FROM:-}
+      POSTMARK_SERVER_TOKEN: ${POSTMARK_SERVER_TOKEN:-}
+      APP_EMAIL_INVITATION_ACCEPT_URL: ${APP_EMAIL_INVITATION_ACCEPT_URL:-http://localhost:4200/accept-invitation}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/liveness | grep -q UP"]
       interval: 10s
