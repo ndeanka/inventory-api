@@ -29,9 +29,11 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.server.ResponseStatusException;
 
 @Import(InvitationApiTest.RecordingMailerConfig.class)
 class InvitationApiTest extends AbstractApiTest {
@@ -188,6 +190,20 @@ class InvitationApiTest extends AbstractApiTest {
   }
 
   @Test
+  void failedDeliveryReturnsTheReasonAndStoresNothing() throws Exception {
+    UUID organization = newOrganization();
+    mailer.failNextDelivery = true;
+
+    invite(organization, "undelivered@pharmacy.test", "STAFF")
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.message").value("Invitation email is not configured"));
+
+    mockMvc
+        .perform(get(INVITATIONS).with(authAs(organization)))
+        .andExpect(jsonPath("$", hasSize(0)));
+  }
+
+  @Test
   void pendingListHidesRevokedInvitations() throws Exception {
     UUID organization = newOrganization();
     String revokedId = JsonPath.read(invite(organization, "gone@pharmacy.test", "STAFF")
@@ -245,9 +261,15 @@ class InvitationApiTest extends AbstractApiTest {
   static class RecordingMailer implements InvitationMailer {
 
     final List<InvitationMail> sent = new CopyOnWriteArrayList<>();
+    volatile boolean failNextDelivery;
 
     @Override
     public void send(InvitationMail mail) {
+      if (failNextDelivery) {
+        failNextDelivery = false;
+        throw new ResponseStatusException(
+            HttpStatus.SERVICE_UNAVAILABLE, "Invitation email is not configured");
+      }
       sent.add(mail);
     }
 

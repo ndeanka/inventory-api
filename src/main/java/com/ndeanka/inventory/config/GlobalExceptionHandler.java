@@ -20,6 +20,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -86,6 +87,13 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ApiError> fallback(Exception ex, HttpServletRequest request) {
+    if (ex instanceof ResponseStatusException statusError && statusError.getReason() != null) {
+      return error(
+          HttpStatus.valueOf(statusError.getStatusCode().value()),
+          statusError.getReason(),
+          request.getRequestURI(),
+          List.of());
+    }
     if (ex instanceof ErrorResponse mvcError) {
       return fromStatus(mvcError.getStatusCode(), request);
     }
