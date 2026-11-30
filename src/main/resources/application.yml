@@ -47,3 +47,5 @@ app:
   security:
     username: ${API_USERNAME:demo}
     password: ${API_PASSWORD}
+  cache:
+    items-ttl: PT30S

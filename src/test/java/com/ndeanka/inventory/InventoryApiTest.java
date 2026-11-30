@@ -6,130 +6,18 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.ndeanka.inventory.item.entities.Item;
-import com.ndeanka.inventory.item.repositories.ItemRepository;
-import java.math.BigDecimal;
-import com.ndeanka.inventory.tenancy.TenantContext;
-import com.ndeanka.inventory.tenancy.TenantContextHolder;
 import com.ndeanka.inventory.tenancy.TenantResolutionFilter;
-import com.ndeanka.inventory.tenancy.entities.AppUser;
-import com.ndeanka.inventory.tenancy.entities.Membership;
 import com.ndeanka.inventory.tenancy.entities.MembershipRole;
-import com.ndeanka.inventory.tenancy.entities.Organization;
-import com.ndeanka.inventory.tenancy.repositories.AppUserRepository;
-import com.ndeanka.inventory.tenancy.repositories.MembershipRepository;
-import com.ndeanka.inventory.tenancy.repositories.OrganizationRepository;
-import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-class InventoryApiTest extends AbstractPostgresIT {
-
-  private static final String DEMO_USER = "demo";
-  private static final String DEMO_PASSWORD = "demo";
-  private static final String ITEMS = "/api/v1/items";
-
-  @Autowired private MockMvc mockMvc;
-  @Autowired private ItemRepository repository;
-  @Autowired private OrganizationRepository organizations;
-  @Autowired private MembershipRepository memberships;
-  @Autowired private AppUserRepository users;
-  @Autowired private TenantContextHolder tenants;
-
-  private UUID demoUserId;
-
-  @BeforeEach
-  void loadDemoUser() {
-    AppUser demo = users.findByIdpSubject(DEMO_USER).orElseThrow();
-    demoUserId = demo.getId();
-  }
-
-  /** Each test gets its own organization in which the demo user holds the given role. */
-  private UUID newOrganization(MembershipRole role) {
-    Organization organization = organizations.save(new Organization("Pharmacy " + UUID.randomUUID()));
-    memberships.save(new Membership(organization.getId(), demoUserId, role));
-    return organization.getId();
-  }
-
-  private UUID newOrganization() {
-    return newOrganization(MembershipRole.OWNER);
-  }
-
-  private String seedItem(UUID organizationId, String sku) {
-    tenants.set(new TenantContext(organizationId, demoUserId, MembershipRole.OWNER));
-    try {
-      Item item =
-          repository.saveAndFlush(
-              Item.create(organizationId, sku, "Item", 1, new BigDecimal("2.50"), DEMO_USER));
-      return item.getId().toString();
-    } finally {
-      tenants.clear();
-    }
-  }
-
-  private static RequestPostProcessor authAs(UUID organizationId) {
-    RequestPostProcessor basic = httpBasic(DEMO_USER, DEMO_PASSWORD);
-    return request -> {
-      basic.postProcessRequest(request);
-      request.addHeader(TenantResolutionFilter.ORGANIZATION_HEADER, organizationId.toString());
-      return request;
-    };
-  }
-
-  private static String createJson(String sku) {
-    return """
-        {"sku": "%s", "name": "Item", "quantityOnHand": 5, "unitPrice": 2.50}
-        """.formatted(sku);
-  }
-
-  private static String updateJson(String sku, int quantity, long version) {
-    return """
-        {"sku": "%s", "name": "Item", "quantityOnHand": %d, "unitPrice": 2.50, "version": %d}
-        """.formatted(sku, quantity, version);
-  }
-
-  private ResultActions createItem(UUID organizationId, String sku) throws Exception {
-    return mockMvc.perform(
-        post(ITEMS)
-            .with(authAs(organizationId))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(createJson(sku)));
-  }
-
-  private String create(UUID organizationId, String sku) throws Exception {
-    return createItem(organizationId, sku)
-        .andExpect(status().isCreated())
-        .andReturn()
-        .getResponse()
-        .getContentAsString();
-  }
-
-  private List<Item> itemsIn(UUID organizationId) {
-    tenants.set(new TenantContext(organizationId, demoUserId, MembershipRole.OWNER));
-    try {
-      return repository.findAll();
-    } finally {
-      tenants.clear();
-    }
-  }
+class InventoryApiTest extends AbstractApiTest {
 
   @Test
   void requestsWithoutCredentialsAreRejectedWithoutABrowserPrompt() throws Exception {
