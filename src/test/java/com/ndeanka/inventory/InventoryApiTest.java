@@ -1,5 +1,6 @@
 package com.ndeanka.inventory;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -149,6 +150,23 @@ class InventoryApiTest {
 
     mockMvc.perform(delete("/api/v1/items/{id}", id).with(AUTH)).andExpect(status().isNoContent());
     mockMvc.perform(get("/api/v1/items/{id}", id).with(AUTH)).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void deleteKeepsTheRowForAuditAndFreesTheSku() throws Exception {
+    String id = JsonPath.read(create("soft-1"), "$.id");
+
+    mockMvc.perform(delete("/api/v1/items/{id}", id).with(AUTH)).andExpect(status().isNoContent());
+
+    assertThat(repository.findAll())
+        .singleElement()
+        .satisfies(
+            item -> {
+              assertThat(item.isDeleted()).isTrue();
+              assertThat(item.getDeletedBy()).isEqualTo("test");
+              assertThat(item.getCreatedBy()).isEqualTo("test");
+            });
+    create("soft-1");
   }
 
   @Test

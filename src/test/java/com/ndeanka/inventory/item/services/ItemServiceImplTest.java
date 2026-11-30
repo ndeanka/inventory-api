@@ -36,6 +36,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class ItemServiceImplTest {
 
+  private static final String ACTOR = "tester";
+
   @Mock
   private ItemRepository repository;
 
@@ -43,7 +45,7 @@ class ItemServiceImplTest {
   private ItemServiceImpl service;
 
   private static Item persisted(String sku, long version) {
-    Item item = new Item(sku, "Name", 2, new BigDecimal("3.00"));
+    Item item = Item.create(sku, "Name", 2, new BigDecimal("3.00"), "seed");
     ReflectionTestUtils.setField(item, "id", UUID.randomUUID());
     ReflectionTestUtils.setField(item, "version", version);
     return item;
@@ -51,11 +53,11 @@ class ItemServiceImplTest {
 
   @Test
   void createNormalizesSkuAndPersists() {
-    when(repository.existsBySku("SKU-100")).thenReturn(false);
+    when(repository.existsBySkuAndDeletedAtIsNull("SKU-100")).thenReturn(false);
     when(repository.saveAndFlush(any(Item.class))).thenAnswer(inv -> inv.getArgument(0));
 
     ItemResponse response = service.create(
-        new CreateItemRequest(" sku-100 ", " Amoxicillin ", 5, new BigDecimal("2.00")));
+        new CreateItemRequest(" sku-100 ", " Amoxicillin ", 5, new BigDecimal("2.00")), ACTOR);
 
     assertThat(response.sku()).isEqualTo("SKU-100");
     assertThat(response.name()).isEqualTo("Amoxicillin");
@@ -70,11 +72,11 @@ class ItemServiceImplTest {
     Locale previous = Locale.getDefault();
     Locale.setDefault(Locale.forLanguageTag("tr-TR"));
     try {
-      when(repository.existsBySku("ITEM-I")).thenReturn(false);
+      when(repository.existsBySkuAndDeletedAtIsNull("ITEM-I")).thenReturn(false);
       when(repository.saveAndFlush(any(Item.class))).thenAnswer(inv -> inv.getArgument(0));
 
       ItemResponse response =
-          service.create(new CreateItemRequest("item-i", "Name", 1, new BigDecimal("1.00")));
+          service.create(new CreateItemRequest("item-i", "Name", 1, new BigDecimal("1.00")), ACTOR);
 
       assertThat(response.sku()).isEqualTo("ITEM-I");
     } finally {
@@ -84,11 +86,11 @@ class ItemServiceImplTest {
 
   @Test
   void createRejectsDuplicateSku() {
-    when(repository.existsBySku("SKU-100")).thenReturn(true);
+    when(repository.existsBySkuAndDeletedAtIsNull("SKU-100")).thenReturn(true);
 
     assertThatThrownBy(
         () -> service.create(
-            new CreateItemRequest("SKU-100", "X", 1, new BigDecimal("1.00"))))
+            new CreateItemRequest("SKU-100", "X", 1, new BigDecimal("1.00")), ACTOR))
         .isInstanceOf(ConflictException.class);
   }
 
@@ -96,12 +98,12 @@ class ItemServiceImplTest {
   void updateNormalizesSku() {
     Item existing = persisted("OLD", 3);
     UUID id = existing.getId();
-    when(repository.findById(id)).thenReturn(Optional.of(existing));
-    when(repository.existsBySkuAndIdNot("NEW", id)).thenReturn(false);
+    when(repository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(existing));
+    when(repository.existsBySkuAndIdNotAndDeletedAtIsNull("NEW", id)).thenReturn(false);
     when(repository.saveAndFlush(any(Item.class))).thenAnswer(inv -> inv.getArgument(0));
 
     ItemResponse response = service.update(
-        id, new UpdateItemRequest(" new ", "Renamed", 8, new BigDecimal("4.50"), 3L));
+        id, new UpdateItemRequest(" new ", "Renamed", 8, new BigDecimal("4.50"), 3L), ACTOR);
 
     assertThat(response.sku()).isEqualTo("NEW");
     assertThat(response.name()).isEqualTo("Renamed");
@@ -113,12 +115,12 @@ class ItemServiceImplTest {
   void updateRejectsSkuOwnedByAnotherItem() {
     Item existing = persisted("OLD", 0);
     UUID id = existing.getId();
-    when(repository.findById(id)).thenReturn(Optional.of(existing));
-    when(repository.existsBySkuAndIdNot("TAKEN", id)).thenReturn(true);
+    when(repository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(existing));
+    when(repository.existsBySkuAndIdNotAndDeletedAtIsNull("TAKEN", id)).thenReturn(true);
 
     assertThatThrownBy(
         () -> service.update(
-            id, new UpdateItemRequest("taken", "Name", 2, new BigDecimal("3.00"), 0L)))
+            id, new UpdateItemRequest("taken", "Name", 2, new BigDecimal("3.00"), 0L), ACTOR))
         .isInstanceOf(ConflictException.class);
   }
 
@@ -126,11 +128,11 @@ class ItemServiceImplTest {
   void updateRejectsAStaleVersion() {
     Item existing = persisted("OLD", 4);
     UUID id = existing.getId();
-    when(repository.findById(id)).thenReturn(Optional.of(existing));
+    when(repository.findByIdAndDeletedAtIsNull(id)).thenReturn(Optional.of(existing));
 
     assertThatThrownBy(
         () -> service.update(
-            id, new UpdateItemRequest("OLD", "Name", 2, new BigDecimal("3.00"), 3L)))
+            id, new UpdateItemRequest("OLD", "Name", 2, new BigDecimal("3.00"), 3L), ACTOR))
         .isInstanceOf(ConflictException.class)
         .hasMessageContaining("changed by someone else");
     verify(repository, never()).saveAndFlush(any(Item.class));
@@ -138,7 +140,7 @@ class ItemServiceImplTest {
 
   @Test
   void listReturnsRequestedPageWithTotal() {
-    Item item = new Item("SKU-1", "Amoxicillin", 3, new BigDecimal("2.00"));
+    Item item = Item.create("SKU-1", "Amoxicillin", 3, new BigDecimal("2.00"), "seed");
     when(repository.findAll(ArgumentMatchers.<Specification<Item>>any(), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of(item), PageRequest.of(1, 5), 6));
 
@@ -175,8 +177,8 @@ class ItemServiceImplTest {
 
   @Test
   void listClampsPagePastTheEndToTheLastPage() {
-    Item first = new Item("SKU-1", "Amoxicillin", 3, new BigDecimal("2.00"));
-    Item second = new Item("SKU-2", "Ibuprofen", 4, new BigDecimal("1.00"));
+    Item first = Item.create("SKU-1", "Amoxicillin", 3, new BigDecimal("2.00"), "seed");
+    Item second = Item.create("SKU-2", "Ibuprofen", 4, new BigDecimal("1.00"), "seed");
     when(repository.findAll(ArgumentMatchers.<Specification<Item>>any(), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of(), PageRequest.of(9, 10), 12))
         .thenReturn(new PageImpl<>(List.of(first, second), PageRequest.of(1, 10), 12));
@@ -190,8 +192,41 @@ class ItemServiceImplTest {
   }
 
   @Test
+  void createStampsTheActor() {
+    when(repository.existsBySkuAndDeletedAtIsNull("SKU-1")).thenReturn(false);
+    when(repository.saveAndFlush(any(Item.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    service.create(new CreateItemRequest("sku-1", "Name", 1, new BigDecimal("1.00")), ACTOR);
+
+    ArgumentCaptor<Item> captor = ArgumentCaptor.forClass(Item.class);
+    verify(repository).saveAndFlush(captor.capture());
+    assertThat(captor.getValue().getCreatedBy()).isEqualTo(ACTOR);
+    assertThat(captor.getValue().getUpdatedBy()).isEqualTo(ACTOR);
+  }
+
+  @Test
+  void deleteSoftDeletesAndRecordsTheActor() {
+    Item existing = persisted("GONE", 0);
+    when(repository.findByIdAndDeletedAtIsNull(existing.getId())).thenReturn(Optional.of(existing));
+
+    service.delete(existing.getId(), ACTOR);
+
+    assertThat(existing.isDeleted()).isTrue();
+    assertThat(existing.getDeletedBy()).isEqualTo(ACTOR);
+    verify(repository, never()).deleteById(any());
+  }
+
+  @Test
+  void deleteRejectsAnUnknownItem() {
+    when(repository.findByIdAndDeletedAtIsNull(any())).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.delete(UUID.randomUUID(), ACTOR))
+        .hasMessageContaining("Item not found");
+  }
+
+  @Test
   void getByIdRequiresExistingItem() {
-    when(repository.findById(any())).thenReturn(Optional.empty());
+    when(repository.findByIdAndDeletedAtIsNull(any())).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.getById(java.util.UUID.randomUUID()))
         .hasMessageContaining("Item not found");

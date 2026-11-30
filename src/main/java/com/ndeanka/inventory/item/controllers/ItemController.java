@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.security.Principal;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -57,22 +58,25 @@ public class ItemController {
 
   @PostMapping
   @Operation(summary = "Create an item; 409 when the SKU exists")
-  public ResponseEntity<ItemResponse> create(@Valid @RequestBody CreateItemRequest request) {
-    ItemResponse created = items.create(request);
+  public ResponseEntity<ItemResponse> create(
+      @Valid @RequestBody CreateItemRequest request, Principal principal) {
+    ItemResponse created = items.create(request, principal.getName());
     return ResponseEntity.created(URI.create("/api/v1/items/" + created.id())).body(created);
   }
 
   @PutMapping("/{id}")
   @Operation(summary = "Update an item; 409 on a duplicate SKU or stale version")
   public ItemResponse update(
-      @PathVariable UUID id, @Valid @RequestBody UpdateItemRequest request) {
-    return items.update(id, request);
+      @PathVariable UUID id,
+      @Valid @RequestBody UpdateItemRequest request,
+      Principal principal) {
+    return items.update(id, request, principal.getName());
   }
 
   @DeleteMapping("/{id}")
   @Operation(summary = "Delete an item")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void delete(@PathVariable UUID id) {
-    items.delete(id);
+  public void delete(@PathVariable UUID id, Principal principal) {
+    items.delete(id, principal.getName());
   }
 }

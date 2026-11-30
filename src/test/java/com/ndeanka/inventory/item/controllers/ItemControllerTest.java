@@ -25,6 +25,7 @@ import com.ndeanka.inventory.item.dtos.UpdateItemRequest;
 import com.ndeanka.inventory.item.entities.Item;
 import com.ndeanka.inventory.item.services.ItemService;
 import java.math.BigDecimal;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -43,6 +44,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 @ExtendWith(MockitoExtension.class)
 class ItemControllerTest {
 
+  private static final Principal ACTOR = () -> "tester";
+
   @Mock
   private ItemService items;
 
@@ -60,14 +63,14 @@ class ItemControllerTest {
   void createReturnsCreated() throws Exception {
     UUID id = UUID.randomUUID();
     Instant now = Instant.parse("2026-01-15T10:00:00Z");
-    when(items.create(any()))
+    when(items.create(any(), any()))
         .thenReturn(
             new ItemResponse(
                 id, "SKU-100", "Amoxicillin 500mg", 120, new BigDecimal("4.50"), 0L, now, now));
 
     mockMvc
         .perform(
-            post("/api/v1/items")
+            post("/api/v1/items").principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -143,13 +146,14 @@ class ItemControllerTest {
   void updatePassesSkuFromTheAdminForm() throws Exception {
     UUID id = UUID.randomUUID();
     Instant now = Instant.parse("2026-01-15T10:00:00Z");
-    when(items.update(eq(id), any()))
+    when(items.update(eq(id), any(), any()))
         .thenReturn(
             new ItemResponse(id, "SKU-200", "Renamed", 8, new BigDecimal("4.50"), 0L, now, now));
 
     mockMvc
         .perform(
             put("/api/v1/items/{id}", id)
+                .principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -165,7 +169,7 @@ class ItemControllerTest {
         .andExpect(jsonPath("$.sku").value("SKU-200"));
 
     ArgumentCaptor<UpdateItemRequest> request = ArgumentCaptor.forClass(UpdateItemRequest.class);
-    verify(items).update(eq(id), request.capture());
+    verify(items).update(eq(id), request.capture(), eq("tester"));
     assertThat(request.getValue().sku()).isEqualTo("sku-200");
     assertThat(request.getValue().version()).isEqualTo(3L);
   }
@@ -175,6 +179,7 @@ class ItemControllerTest {
     mockMvc
         .perform(
             put("/api/v1/items/{id}", UUID.randomUUID())
+                .principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -187,7 +192,7 @@ class ItemControllerTest {
   void missingQuantityIsRejected() throws Exception {
     mockMvc
         .perform(
-            post("/api/v1/items")
+            post("/api/v1/items").principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"sku": "SKU-1", "name": "N", "unitPrice": 1.00}
@@ -199,7 +204,7 @@ class ItemControllerTest {
   void priceWithTooManyDecimalsIsRejected() throws Exception {
     mockMvc
         .perform(
-            post("/api/v1/items")
+            post("/api/v1/items").principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -211,7 +216,7 @@ class ItemControllerTest {
   @Test
   void malformedJsonReturnsBadRequest() throws Exception {
     mockMvc
-        .perform(post("/api/v1/items").contentType(MediaType.APPLICATION_JSON).content("{oops"))
+        .perform(post("/api/v1/items").principal(ACTOR).contentType(MediaType.APPLICATION_JSON).content("{oops"))
         .andExpect(status().isBadRequest());
   }
 
@@ -229,7 +234,7 @@ class ItemControllerTest {
   @Test
   void unsupportedMediaTypeIsNotReportedAsServerError() throws Exception {
     mockMvc
-        .perform(post("/api/v1/items").contentType(MediaType.TEXT_PLAIN).content("x"))
+        .perform(post("/api/v1/items").principal(ACTOR).contentType(MediaType.TEXT_PLAIN).content("x"))
         .andExpect(status().isUnsupportedMediaType());
   }
 
@@ -245,12 +250,13 @@ class ItemControllerTest {
 
   @Test
   void optimisticLockFailureReturnsConflict() throws Exception {
-    when(items.update(any(), any()))
+    when(items.update(any(), any(), any()))
         .thenThrow(new ObjectOptimisticLockingFailureException(Item.class, "id"));
 
     mockMvc
         .perform(
             put("/api/v1/items/{id}", UUID.randomUUID())
+                .principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -261,11 +267,11 @@ class ItemControllerTest {
 
   @Test
   void duplicateSkuReturnsConflict() throws Exception {
-    when(items.create(any())).thenThrow(new ConflictException("SKU already exists: SKU-DUP"));
+    when(items.create(any(), any())).thenThrow(new ConflictException("SKU already exists: SKU-DUP"));
 
     mockMvc
         .perform(
-            post("/api/v1/items")
+            post("/api/v1/items").principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """

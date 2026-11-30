@@ -70,42 +70,39 @@ public class ItemServiceImpl implements ItemService {
 
   @Override
   @Transactional
-  public ItemResponse create(CreateItemRequest request) {
+  public ItemResponse create(CreateItemRequest request, String actor) {
     String sku = normalizeSku(request.sku());
-    if (items.existsBySku(sku)) {
+    if (items.existsBySkuAndDeletedAtIsNull(sku)) {
       throw new ConflictException("SKU already exists: " + sku);
     }
-    Item item = new Item(sku, request.name().trim(), request.quantityOnHand(), request.unitPrice());
+    Item item =
+        Item.create(
+            sku, request.name().trim(), request.quantityOnHand(), request.unitPrice(), actor);
     return ItemResponse.from(items.saveAndFlush(item));
   }
 
   @Override
   @Transactional
   @CacheEvict(cacheNames = CACHE_ITEMS, key = "#id")
-  public ItemResponse update(UUID id, UpdateItemRequest request) {
+  public ItemResponse update(UUID id, UpdateItemRequest request, String actor) {
     Item item = require(id);
     if (item.getVersion() != request.version()) {
       throw new ConflictException("Item was changed by someone else. Reload and try again.");
     }
     String sku = normalizeSku(request.sku());
-    if (items.existsBySkuAndIdNot(sku, id)) {
+    if (items.existsBySkuAndIdNotAndDeletedAtIsNull(sku, id)) {
       throw new ConflictException("SKU already exists: " + sku);
     }
-    item.changeSku(sku);
-    item.rename(request.name().trim());
-    item.adjustStock(request.quantityOnHand());
-    item.reprice(request.unitPrice());
+    item.update(
+        sku, request.name().trim(), request.quantityOnHand(), request.unitPrice(), actor);
     return ItemResponse.from(items.saveAndFlush(item));
   }
 
   @Override
   @Transactional
   @CacheEvict(cacheNames = CACHE_ITEMS, key = "#id")
-  public void delete(UUID id) {
-    if (!items.existsById(id)) {
-      throw new ResourceNotFoundException("Item not found: " + id);
-    }
-    items.deleteById(id);
+  public void delete(UUID id, String actor) {
+    require(id).delete(actor);
   }
 
   private static String normalizeSku(String sku) {
@@ -114,7 +111,7 @@ public class ItemServiceImpl implements ItemService {
 
   private Item require(UUID id) {
     return items
-        .findById(id)
+        .findByIdAndDeletedAtIsNull(id)
         .orElseThrow(() -> new ResourceNotFoundException("Item not found: " + id));
   }
 }

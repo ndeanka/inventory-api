@@ -17,6 +17,7 @@ public final class ItemSpecifications {
 
   public static Specification<Item> matching(CatalogQuery query) {
     List<Specification<Item>> parts = new ArrayList<>();
+    parts.add((root, cq, cb) -> cb.isNull(root.get("deletedAt")));
     if (!query.search().isEmpty()) {
       parts.add(search(query.search()));
     }

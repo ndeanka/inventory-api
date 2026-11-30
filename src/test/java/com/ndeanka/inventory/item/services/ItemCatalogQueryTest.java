@@ -34,10 +34,10 @@ class ItemCatalogQueryTest {
   @BeforeEach
   void seed() {
     service = new ItemServiceImpl(repository);
-    repository.saveAndFlush(new Item("AMX-500", "Amoxicillin 500mg", 120, new BigDecimal("4.50")));
-    repository.saveAndFlush(new Item("IBU-200", "Ibuprofen 200mg", 3, new BigDecimal("1.25")));
-    repository.saveAndFlush(new Item("PCM-500", "Paracetamol 500mg", 0, new BigDecimal("0.80")));
-    repository.saveAndFlush(new Item("DISC-10%", "100% discount_pack", 5, new BigDecimal("9.99")));
+    repository.saveAndFlush(Item.create("AMX-500", "Amoxicillin 500mg", 120, new BigDecimal("4.50"), "seed"));
+    repository.saveAndFlush(Item.create("IBU-200", "Ibuprofen 200mg", 3, new BigDecimal("1.25"), "seed"));
+    repository.saveAndFlush(Item.create("PCM-500", "Paracetamol 500mg", 0, new BigDecimal("0.80"), "seed"));
+    repository.saveAndFlush(Item.create("DISC-10%", "100% discount_pack", 5, new BigDecimal("9.99"), "seed"));
   }
 
   private List<String> skus(CatalogQuery query) {
@@ -98,8 +98,25 @@ class ItemCatalogQueryTest {
   @Test
   void skuIsUniqueInTheDatabase() {
     assertThatThrownBy(
-        () -> repository.saveAndFlush(new Item("AMX-500", "Duplicate", 1, BigDecimal.ONE)))
+        () -> repository.saveAndFlush(Item.create("AMX-500", "Duplicate", 1, BigDecimal.ONE, "seed")))
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void deletedItemsLeaveTheCatalogAndFreeTheirSku() {
+    Item gone =
+        repository.findAll().stream()
+            .filter(item -> item.getSku().equals("AMX-500"))
+            .findFirst()
+            .orElseThrow();
+    gone.delete("tester");
+    repository.saveAndFlush(gone);
+
+    assertThat(skus(query("AMX", null, null, null, "sku"))).isEmpty();
+    assertThat(service.list(query(null, null, null, null, "sku")).total()).isEqualTo(3);
+
+    repository.saveAndFlush(Item.create("AMX-500", "Amoxicillin v2", 1, BigDecimal.ONE, "seed"));
+    assertThat(skus(query("AMX", null, null, null, "sku"))).containsExactly("AMX-500");
   }
 
   @Test
@@ -107,7 +124,7 @@ class ItemCatalogQueryTest {
     Item item = repository.findAll().getFirst();
     long before = item.getVersion();
 
-    item.adjustStock(item.getQuantityOnHand() + 1);
+    item.update(item.getSku(), item.getName(), item.getQuantityOnHand() + 1, item.getUnitPrice(), "tester");
     Item saved = repository.saveAndFlush(item);
 
     assertThat(saved.getVersion()).isEqualTo(before + 1);

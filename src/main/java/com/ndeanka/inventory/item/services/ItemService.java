@@ -14,10 +14,11 @@ public interface ItemService {
 
   ItemResponse getById(UUID id);
 
-  ItemResponse create(CreateItemRequest request);
+  ItemResponse create(CreateItemRequest request, String actor);
 
   /** Rejects a stale {@code request.version()} or a SKU owned by another item with a conflict. */
-  ItemResponse update(UUID id, UpdateItemRequest request);
+  ItemResponse update(UUID id, UpdateItemRequest request, String actor);
 
-  void delete(UUID id);
+  /** Soft delete: the row stays for audit and its SKU becomes available again. */
+  void delete(UUID id, String actor);
 }

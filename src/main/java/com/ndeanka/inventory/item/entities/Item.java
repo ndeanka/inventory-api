@@ -1,16 +1,14 @@
 package com.ndeanka.inventory.item.entities;
 
+import com.ndeanka.inventory.common.AuditStamp;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,7 +18,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "items")
-public class Item {
+public class Item extends AuditStamp {
 
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
@@ -30,7 +28,7 @@ public class Item {
   @Column(nullable = false)
   private long version;
 
-  @Column(nullable = false, unique = true, length = 64)
+  @Column(nullable = false, length = 64)
   private String sku;
 
   @Column(nullable = false, length = 200)
@@ -42,44 +40,27 @@ public class Item {
   @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
   private BigDecimal unitPrice;
 
-  @Column(name = "created_at", nullable = false)
-  private Instant createdAt;
+  public static Item create(
+      String sku, String name, int quantityOnHand, BigDecimal unitPrice, String actor) {
+    Item item = new Item();
+    item.sku = sku;
+    item.name = name;
+    item.quantityOnHand = quantityOnHand;
+    item.unitPrice = unitPrice;
+    item.markCreated(actor);
+    return item;
+  }
 
-  @Column(name = "updated_at", nullable = false)
-  private Instant updatedAt;
-
-  public Item(String sku, String name, int quantityOnHand, BigDecimal unitPrice) {
+  public void update(
+      String sku, String name, int quantityOnHand, BigDecimal unitPrice, String actor) {
     this.sku = sku;
     this.name = name;
     this.quantityOnHand = quantityOnHand;
     this.unitPrice = unitPrice;
+    markUpdated(actor);
   }
 
-  @PrePersist
-  void onCreate() {
-    Instant now = Instant.now();
-    createdAt = now;
-    updatedAt = now;
-  }
-
-  @PreUpdate
-  void onUpdate() {
-    updatedAt = Instant.now();
-  }
-
-  public void changeSku(String sku) {
-    this.sku = sku;
-  }
-
-  public void rename(String name) {
-    this.name = name;
-  }
-
-  public void adjustStock(int quantityOnHand) {
-    this.quantityOnHand = quantityOnHand;
-  }
-
-  public void reprice(BigDecimal unitPrice) {
-    this.unitPrice = unitPrice;
+  public void delete(String actor) {
+    markDeleted(actor);
   }
 }
