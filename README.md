@@ -73,6 +73,7 @@ Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <
 | `POST` | `/api/v1/invitations` | Invite an email with a role; the link is emailed, never returned. Re-inviting revokes the earlier link |
 | `DELETE` | `/api/v1/invitations/{id}` | Revoke a pending invitation |
 | `POST` | `/api/v1/invitations/accept` | Accept with the emailed token (no organization header needed) |
+| `GET` | `/api/v1/members` | Everyone in the organization; owners and managers only |
 | `GET` | `/api/v1/me` | Organizations the signed-in user belongs to (no organization header needed) |
 
 ### Invitations

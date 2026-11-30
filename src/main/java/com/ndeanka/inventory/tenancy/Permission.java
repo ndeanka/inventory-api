@@ -4,5 +4,5 @@ public enum Permission {
   ITEM_READ,
   ITEM_WRITE,
   STOCK_ADJUST,
-  MEMBER_INVITE
+  MEMBER_MANAGE
 }

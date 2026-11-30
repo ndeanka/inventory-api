@@ -7,7 +7,7 @@ import java.util.Set;
 /** Each role carries the permissions it grants; checked by {@code AccessChecker}. */
 public enum MembershipRole {
   OWNER(EnumSet.allOf(Permission.class)),
-  MANAGER(EnumSet.of(Permission.ITEM_READ, Permission.ITEM_WRITE, Permission.STOCK_ADJUST, Permission.MEMBER_INVITE)),
+  MANAGER(EnumSet.of(Permission.ITEM_READ, Permission.ITEM_WRITE, Permission.STOCK_ADJUST, Permission.MEMBER_MANAGE)),
   PHARMACIST(EnumSet.of(Permission.ITEM_READ, Permission.ITEM_WRITE, Permission.STOCK_ADJUST)),
   STAFF(EnumSet.of(Permission.ITEM_READ, Permission.STOCK_ADJUST)),
   VIEWER(EnumSet.of(Permission.ITEM_READ));

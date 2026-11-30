@@ -49,7 +49,7 @@ public class InvitationServiceImpl implements InvitationService {
 
   @Override
   @Transactional(readOnly = true)
-  @PreAuthorize("@access.can('MEMBER_INVITE')")
+  @PreAuthorize("@access.can('MEMBER_MANAGE')")
   public List<InvitationResponse> listPending() {
     return invitations
         .findByOrganizationIdAndStatusAndExpiresAtAfterOrderByCreatedAtDesc(
@@ -61,7 +61,7 @@ public class InvitationServiceImpl implements InvitationService {
 
   @Override
   @Transactional
-  @PreAuthorize("@access.can('MEMBER_INVITE')")
+  @PreAuthorize("@access.can('MEMBER_MANAGE')")
   public InvitationResponse create(CreateInvitationRequest request, String actor) {
     TenantContext tenant = tenants.requireTenant();
     if (request.role() == MembershipRole.OWNER && tenant.role() != MembershipRole.OWNER) {
@@ -93,7 +93,7 @@ public class InvitationServiceImpl implements InvitationService {
 
   @Override
   @Transactional
-  @PreAuthorize("@access.can('MEMBER_INVITE')")
+  @PreAuthorize("@access.can('MEMBER_MANAGE')")
   public void revoke(UUID id) {
     Invitation invitation =
         invitations
