@@ -3,7 +3,6 @@ package com.ndeanka.inventory.config;
 import java.nio.charset.StandardCharsets;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -22,12 +21,10 @@ public class TestJwtConfig {
 
   @Bean
   @Primary
-  JwtDecoder testJwtDecoder(
-      @Value("${app.security.jwt.issuer}") String issuer,
-      @Value("${app.security.jwt.audience}") String audience) {
+  JwtDecoder testJwtDecoder(JwtProperties properties) {
     NimbusJwtDecoder decoder =
         NimbusJwtDecoder.withSecretKey(SIGNING_KEY).macAlgorithm(MacAlgorithm.HS256).build();
-    decoder.setJwtValidator(JwtConfig.tokenValidator(issuer, audience));
+    decoder.setJwtValidator(JwtConfig.tokenValidator(properties.issuer(), properties.audience()));
     return decoder;
   }
 }

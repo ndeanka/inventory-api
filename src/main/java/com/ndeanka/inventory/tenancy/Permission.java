@@ -3,5 +3,6 @@ package com.ndeanka.inventory.tenancy;
 public enum Permission {
   ITEM_READ,
   ITEM_WRITE,
-  STOCK_ADJUST
+  STOCK_ADJUST,
+  MEMBER_INVITE
 }

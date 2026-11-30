@@ -19,9 +19,12 @@ public class TenantContextHolder {
     return Optional.ofNullable(context.get());
   }
 
-  public UUID requireOrganizationId() {
+  public TenantContext requireTenant() {
     return current()
-        .map(TenantContext::organizationId)
         .orElseThrow(() -> new IllegalStateException("No organization is bound to this request"));
+  }
+
+  public UUID requireOrganizationId() {
+    return requireTenant().organizationId();
   }
 }

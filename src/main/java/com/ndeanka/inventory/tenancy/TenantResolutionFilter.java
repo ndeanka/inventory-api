@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -31,7 +32,10 @@ public class TenantResolutionFilter extends OncePerRequestFilter {
 
   public static final String ORGANIZATION_HEADER = "X-Organization-Id";
 
+  public static final String ACCEPT_INVITATION_PATH = "/api/v1/invitations/accept";
+
   private static final String API_PREFIX = "/api/";
+  private static final Set<String> TENANT_FREE_PATHS = Set.of(ACCEPT_INVITATION_PATH);
   private static final String NOT_A_MEMBER = "You are not a member of this organization";
   private static final String HEADER_REQUIRED = "X-Organization-Id header is required";
   private static final String HEADER_NOT_UUID = "X-Organization-Id must be a UUID";
@@ -54,7 +58,8 @@ public class TenantResolutionFilter extends OncePerRequestFilter {
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
-    return !request.getRequestURI().startsWith(API_PREFIX) || !isAuthenticated();
+    String path = request.getRequestURI();
+    return !path.startsWith(API_PREFIX) || TENANT_FREE_PATHS.contains(path) || !isAuthenticated();
   }
 
   @Override

@@ -1,7 +1,7 @@
 package com.ndeanka.inventory.config;
 
 import java.net.URI;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -18,17 +18,17 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
  * issuer's JWKS, so the application starts without the provider being reachable.
  */
 @Configuration
+@EnableConfigurationProperties(JwtProperties.class)
 class JwtConfig {
 
   private static final String JWKS_PATH = ".well-known/jwks.json";
 
   @Bean
-  JwtDecoder jwtDecoder(
-      @Value("${app.security.jwt.issuer}") String issuer,
-      @Value("${app.security.jwt.audience}") String audience) {
+  JwtDecoder jwtDecoder(JwtProperties properties) {
     NimbusJwtDecoder decoder =
-        NimbusJwtDecoder.withJwkSetUri(URI.create(issuer).resolve(JWKS_PATH).toString()).build();
-    decoder.setJwtValidator(tokenValidator(issuer, audience));
+        NimbusJwtDecoder.withJwkSetUri(URI.create(properties.issuer()).resolve(JWKS_PATH).toString())
+            .build();
+    decoder.setJwtValidator(tokenValidator(properties.issuer(), properties.audience()));
     return decoder;
   }
 

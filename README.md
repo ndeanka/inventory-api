@@ -61,7 +61,7 @@ All `/api/**` routes require `Authorization: Bearer <access token>` from the ide
 
 Until invitations ship, a signed-in user can only call the API after a row exists in `users` (matching the token's `sub`) with an `ACTIVE` membership in an organization.
 
-Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <uuid>`. If the user belongs to exactly one organization, the header can be omitted. A request for an organization the user does not belong to returns `403`. Roles: `OWNER` and `MANAGER` manage items and stock, `PHARMACIST` manages items and stock, `STAFF` adjusts stock only, `VIEWER` reads. A role that lacks the permission gets `403`. The app connects as the non-owner role `inventory_app`, and PostgreSQL row-level security enforces the isolation as a second layer.
+Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <uuid>`. If the user belongs to exactly one organization, the header can be omitted. A request for an organization the user does not belong to returns `403`. Roles: `OWNER` manages everything and invites owners; `MANAGER` manages items and stock and invites staff; `PHARMACIST` manages items and stock; `STAFF` adjusts stock only; `VIEWER` reads. A role that lacks the permission gets `403`. The app connects as the non-owner role `inventory_app`, and PostgreSQL row-level security enforces the isolation as a second layer.
 | Method | Path | Notes |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/items` | Search / filter / sort / page (below) |
@@ -69,6 +69,16 @@ Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <
 | `POST` | `/api/v1/items` | Create (`201` + `Location`) |
 | `PATCH` | `/api/v1/items/{id}` | Update; send the `version` you loaded |
 | `DELETE` | `/api/v1/items/{id}` | Soft delete (row kept, SKU freed) |
+| `GET` | `/api/v1/invitations` | Pending invitations for the organization |
+| `POST` | `/api/v1/invitations` | Invite an email with a role; the link is emailed, never returned. Re-inviting revokes the earlier link |
+| `DELETE` | `/api/v1/invitations/{id}` | Revoke a pending invitation |
+| `POST` | `/api/v1/invitations/accept` | Accept with the emailed token (no organization header needed) |
+
+### Invitations
+
+Sign-up is invite-only. An invitation is valid for 7 days and single-use; only its SHA-256 hash is stored. Accepting requires the identity provider to send a **verified** email equal to the invited address, otherwise the API returns `403`. The claim names default to `email` and `email_verified`; for Auth0 access tokens, add a post-login Action that copies both into a namespaced claim and set `APP_SECURITY_JWT_EMAIL_CLAIM` and `APP_SECURITY_JWT_EMAIL_VERIFIED_CLAIM` to match.
+
+Email delivery is not configured yet. Creating an invitation returns `503` until an `InvitationMailer` implementation replaces `UnconfiguredInvitationMailer`, so no invitation is stored that nobody can receive.
 
 ### Catalog query
 
@@ -122,7 +132,8 @@ src/main/java/com/ndeanka/inventory/
     entities/      # JPA entities
     repositories/  # Spring Data repositories + specifications
     services/      # ItemService interface + ItemServiceImpl
-  config/          # security, cache, OpenAPI, exception mapping
+  config/          # security, JWT, cache, OpenAPI, exception mapping
+  invitation/      # invite, email and accept flow
   common/          # AuditStamp, domain errors, API error body
 src/main/resources/db/migration/
   V1__create_items.sql

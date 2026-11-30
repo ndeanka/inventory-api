@@ -48,5 +48,7 @@ app:
     jwt:
       issuer: ${APP_SECURITY_JWT_ISSUER}
       audience: ${APP_SECURITY_JWT_AUDIENCE}
+      email-claim: ${APP_SECURITY_JWT_EMAIL_CLAIM:email}
+      email-verified-claim: ${APP_SECURITY_JWT_EMAIL_VERIFIED_CLAIM:email_verified}
   cache:
     items-ttl: PT30S
