@@ -11,42 +11,64 @@ Not client code — a clean reference for inventory-style domain work (SKU, stoc
 | Decision | Rationale |
 | :--- | :--- |
 | Flyway + `ddl-auto: validate` | Schema changes are explicit and reviewable; Hibernate does not invent the database |
-| Redis cache on `GET /items/{id}` | Hot reads stay cheap; writes evict so stock does not go stale in cache |
+| Server-side catalog query | Search, stock/price filters, sorting and paging run in SQL (`Specification`), not in the client |
+| Audit stamp + soft delete | Every row records who created, changed or deleted it; deleted items stay for audit but leave the catalog |
+| `@Version` optimistic locking | Two people editing the same item cannot silently overwrite each other (`409`) |
+| Redis cache on `GET /items/{id}` | Hot reads stay cheap; writes evict. A Redis outage degrades to database reads |
 | `open-in-view: false` | Controllers never accidentally trigger lazy loads mid-response |
 | Typed DTOs + validation | API contract stays clear; bad payloads fail at the edge |
-| HTTP Basic on `/api/**` | Stateless auth at the edge; health stays public for probes |
-| Docker Compose | Same Postgres/Redis topology locally and in demos |
+| HTTP Basic, authenticated by default | Only health/info and API docs are public; no credentials are baked into the repo |
 
 ## Run locally
 
+### Everything in Docker
+
 ```bash
+cp .env.example .env        # optional: change host ports
 docker compose up --build
 ```
 
-API: `http://localhost:8080`
+API: `http://localhost:8080` · Health: `/actuator/health` · Docs: `/swagger-ui.html`
 
-Health (open): `http://localhost:8080/actuator/health`
+Compose sets demo credentials `demo` / `demo` for the container only.
 
-Default demo credentials: `demo` / `demo` (override with `API_USERNAME` / `API_PASSWORD`).
-
-### Without rebuilding the app image
+### App on the host, infrastructure in Docker
 
 ```bash
 docker compose up -d db redis
+cp application-local.example.yml application-local.yml   # gitignored; edit ports/credentials
 ./mvnw spring-boot:run
 ```
 
+`application-local.yml` is read from the working directory. Without it, set `DATABASE_PASSWORD`, `API_PASSWORD` (and optionally `DATABASE_URL`, `DATABASE_USER`, `API_USERNAME`, `REDIS_HOST`, `REDIS_PORT`) as environment variables.
+
 ## API
 
-All `/api/**` routes require HTTP Basic auth. Actuator health/info stay open.
+All `/api/**` routes require HTTP Basic auth. Interactive docs: `/swagger-ui.html`, spec: `/v3/api-docs`.
 
 | Method | Path | Notes |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/items` | List |
+| `GET` | `/api/v1/items` | Search / filter / sort / page (below) |
 | `GET` | `/api/v1/items/{id}` | Cached in Redis (5m TTL) |
 | `POST` | `/api/v1/items` | Create (`201` + `Location`) |
-| `PUT` | `/api/v1/items/{id}` | Update + cache eviction |
-| `DELETE` | `/api/v1/items/{id}` | Delete + cache eviction |
+| `PATCH` | `/api/v1/items/{id}` | Update; send the `version` you loaded |
+| `DELETE` | `/api/v1/items/{id}` | Soft delete (row kept, SKU freed) |
+
+### Catalog query
+
+`GET /api/v1/items` accepts optional parameters; invalid values fall back to defaults.
+
+| Param | Values | Default |
+| :--- | :--- | :--- |
+| `q` | text matched against SKU and name (case-insensitive) | — |
+| `stock` | `all`, `in`, `low` (1–5), `out` | `all` |
+| `min`, `max` | inclusive unit-price bounds | — |
+| `sort` | `sku`, `name`, `quantityOnHand`, `unitPrice` | newest first |
+| `dir` | `asc`, `desc` | `asc` |
+| `page` | 1-based; past the end returns the last page | `1` |
+| `size` | `5`, `10`, `25` | `10` |
+
+Response: `{ "items": [...], "page": 1, "size": 10, "total": 42 }`.
 
 ### Example
 
@@ -59,19 +81,37 @@ curl -s -u demo:demo -X POST http://localhost:8080/api/v1/items \
     "quantityOnHand": 120,
     "unitPrice": 4.50
   }'
+
+curl -s -u demo:demo 'http://localhost:8080/api/v1/items?q=amox&stock=in&sort=unitPrice&dir=desc'
 ```
 
-Duplicate SKUs return `409 Conflict`. Validation failures return `400` with field details.
+### Errors
+
+| Status | When |
+| :--- | :--- |
+| `400` | Validation failure (with field details), malformed JSON, invalid id |
+| `401` | Missing or wrong credentials |
+| `404` | Unknown item or path |
+| `405` / `415` | Unsupported method / media type |
+| `409` | Duplicate SKU, or the item changed since it was loaded (stale `version`) |
+| `500` | Unexpected failure (logged; no internals in the response) |
 
 ## Layout
 
 ```text
 src/main/java/com/ndeanka/inventory/
-  item/       # entity, repo, service, controller, DTOs
-  config/     # cache + exception mapping
-  common/     # domain errors + API error body
+  item/
+    controllers/   # REST endpoints
+    dtos/          # request/response records, catalog query
+    entities/      # JPA entities
+    repositories/  # Spring Data repositories + specifications
+    services/      # ItemService interface + ItemServiceImpl
+  config/          # security, cache, OpenAPI, exception mapping
+  common/          # AuditStamp, domain errors, API error body
 src/main/resources/db/migration/
   V1__create_items.sql
+  V2__add_item_version.sql
+  V3__item_audit_and_soft_delete.sql
 ```
 
 ## Tests
@@ -80,11 +120,11 @@ src/main/resources/db/migration/
 ./mvnw test
 ```
 
-Controller + service unit/slice tests cover create, get, duplicate SKU, and conflict mapping. Full stack: `docker compose up --build`.
+Unit tests cover the service and controller. Integration tests (`InventoryApiTest`, `ItemCatalogQueryTest`) run against a real PostgreSQL via Testcontainers, so **Docker must be running**.
 
 ## What this is not
 
-- Auth / multi-tenancy (add when the audience needs it)
+- Multi-tenancy or role-based permissions (add when the audience needs it)
 - Event bus / outbox (see a companion RabbitMQ sample later)
 - A copy of private pharmacy systems — patterns only
 

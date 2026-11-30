@@ -1,10 +1,12 @@
 spring:
   application:
     name: inventory-api
+  config:
+    import: optional:file:./application-local.yml
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/inventory}
     username: ${DATABASE_USER:inventory}
-    password: ${DATABASE_PASSWORD:inventory}
+    password: ${DATABASE_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
@@ -17,13 +19,10 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      timeout: 1s
+      connect-timeout: 1s
   flyway:
     enabled: true
-  cache:
-    type: redis
-    redis:
-      time-to-live: 5m
-      cache-null-values: false
 
 server:
   port: ${PORT:8080}
@@ -45,4 +44,4 @@ logging:
 app:
   security:
     username: ${API_USERNAME:demo}
-    password: ${API_PASSWORD:demo}
+    password: ${API_PASSWORD}
