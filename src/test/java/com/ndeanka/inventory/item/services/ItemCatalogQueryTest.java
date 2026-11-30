@@ -11,6 +11,7 @@ import com.ndeanka.inventory.item.dtos.ItemResponse;
 import com.ndeanka.inventory.item.entities.Item;
 import com.ndeanka.inventory.item.repositories.ItemRepository;
 import com.ndeanka.inventory.item.repositories.StockMovementRepository;
+import com.ndeanka.inventory.tenancy.AccessChecker;
 import com.ndeanka.inventory.tenancy.TenantContext;
 import com.ndeanka.inventory.tenancy.TenantContextHolder;
 import com.ndeanka.inventory.tenancy.entities.MembershipRole;
@@ -55,7 +56,7 @@ class ItemCatalogQueryTest extends AbstractPostgresIT {
 
   @BeforeEach
   void seed() {
-    service = new ItemServiceImpl(repository, movements, tenants);
+    service = new ItemServiceImpl(repository, movements, tenants, new AccessChecker(tenants));
     repository.saveAndFlush(item("AMX-500", "Amoxicillin 500mg", 120, "4.50"));
     repository.saveAndFlush(item("IBU-200", "Ibuprofen 200mg", 3, "1.25"));
     repository.saveAndFlush(item("PCM-500", "Paracetamol 500mg", 0, "0.80"));

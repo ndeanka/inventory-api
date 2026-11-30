@@ -53,7 +53,7 @@ Set `application-local.yml` to the `localhost:5436` database as in the example. 
 
 All `/api/**` routes require HTTP Basic auth. Interactive docs: `/swagger-ui.html`, spec: `/v3/api-docs`.
 
-Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <uuid>`. If the user belongs to exactly one organization, the header can be omitted. A request for an organization the user does not belong to returns `403`. The app connects as the non-owner role `inventory_app`, and PostgreSQL row-level security enforces the isolation as a second layer.
+Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <uuid>`. If the user belongs to exactly one organization, the header can be omitted. A request for an organization the user does not belong to returns `403`. Roles: `OWNER` and `MANAGER` manage items and stock, `PHARMACIST` manages items and stock, `STAFF` adjusts stock only, `VIEWER` reads. A role that lacks the permission gets `403`. The app connects as the non-owner role `inventory_app`, and PostgreSQL row-level security enforces the isolation as a second layer.
 | Method | Path | Notes |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/items` | Search / filter / sort / page (below) |

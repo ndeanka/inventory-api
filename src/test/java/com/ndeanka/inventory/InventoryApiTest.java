@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.ndeanka.inventory.item.entities.Item;
 import com.ndeanka.inventory.item.repositories.ItemRepository;
+import java.math.BigDecimal;
 import com.ndeanka.inventory.tenancy.TenantContext;
 import com.ndeanka.inventory.tenancy.TenantContextHolder;
 import com.ndeanka.inventory.tenancy.TenantResolutionFilter;
@@ -61,11 +62,27 @@ class InventoryApiTest extends AbstractPostgresIT {
     demoUserId = demo.getId();
   }
 
-  /** Each test gets its own organization in which the demo user is the owner. */
-  private UUID newOrganization() {
+  /** Each test gets its own organization in which the demo user holds the given role. */
+  private UUID newOrganization(MembershipRole role) {
     Organization organization = organizations.save(new Organization("Pharmacy " + UUID.randomUUID()));
-    memberships.save(new Membership(organization.getId(), demoUserId, MembershipRole.OWNER));
+    memberships.save(new Membership(organization.getId(), demoUserId, role));
     return organization.getId();
+  }
+
+  private UUID newOrganization() {
+    return newOrganization(MembershipRole.OWNER);
+  }
+
+  private String seedItem(UUID organizationId, String sku) {
+    tenants.set(new TenantContext(organizationId, demoUserId, MembershipRole.OWNER));
+    try {
+      Item item =
+          repository.saveAndFlush(
+              Item.create(organizationId, sku, "Item", 1, new BigDecimal("2.50"), DEMO_USER));
+      return item.getId().toString();
+    } finally {
+      tenants.clear();
+    }
   }
 
   private static RequestPostProcessor authAs(UUID organizationId) {
@@ -240,6 +257,56 @@ class InventoryApiTest extends AbstractPostgresIT {
         .perform(get(ITEMS + "/{id}", id).with(authAs(organization)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.version").value(1));
+  }
+
+  @Test
+  void viewerCanReadButNotWrite() throws Exception {
+    UUID organization = newOrganization(MembershipRole.VIEWER);
+    String id = seedItem(organization, "VIEW-1");
+
+    mockMvc
+        .perform(get(ITEMS).with(authAs(organization)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(1));
+    createItem(organization, "VIEW-2")
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value("You do not have permission to perform this action"));
+    mockMvc
+        .perform(delete(ITEMS + "/{id}", id).with(authAs(organization)))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            patch(ITEMS + "/{id}", id)
+                .with(authAs(organization))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateJson("VIEW-1", 2, 0)))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void staffCanAdjustStockButNotEditDetailsOrCatalog() throws Exception {
+    UUID organization = newOrganization(MembershipRole.STAFF);
+    String id = seedItem(organization, "STAFF-1");
+
+    mockMvc
+        .perform(
+            patch(ITEMS + "/{id}", id)
+                .with(authAs(organization))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateJson("STAFF-1", 9, 0)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.quantityOnHand").value(9));
+    mockMvc
+        .perform(
+            patch(ITEMS + "/{id}", id)
+                .with(authAs(organization))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateJson("RENAMED", 9, 1)))
+        .andExpect(status().isForbidden());
+    createItem(organization, "STAFF-2").andExpect(status().isForbidden());
+    mockMvc
+        .perform(delete(ITEMS + "/{id}", id).with(authAs(organization)))
+        .andExpect(status().isForbidden());
   }
 
   @Test

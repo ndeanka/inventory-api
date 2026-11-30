@@ -18,6 +18,7 @@ import com.ndeanka.inventory.item.entities.StockMovement;
 import com.ndeanka.inventory.item.entities.StockMovementReason;
 import com.ndeanka.inventory.item.repositories.ItemRepository;
 import com.ndeanka.inventory.item.repositories.StockMovementRepository;
+import com.ndeanka.inventory.tenancy.AccessChecker;
 import com.ndeanka.inventory.tenancy.TenantContext;
 import com.ndeanka.inventory.tenancy.TenantContextHolder;
 import com.ndeanka.inventory.tenancy.entities.MembershipRole;
@@ -38,6 +39,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -56,7 +58,7 @@ class ItemServiceImplTest {
   void setUp() {
     tenants = new TenantContextHolder();
     tenants.set(new TenantContext(ORGANIZATION, UUID.randomUUID(), MembershipRole.OWNER));
-    service = new ItemServiceImpl(repository, movements, tenants);
+    service = new ItemServiceImpl(repository, movements, tenants, new AccessChecker(tenants));
   }
 
   @AfterEach
@@ -186,6 +188,38 @@ class ItemServiceImplTest {
     assertThat(captor.getValue().getDelta()).isEqualTo(6);
     assertThat(captor.getValue().getQuantityAfter()).isEqualTo(8);
     assertThat(captor.getValue().getReason()).isEqualTo(StockMovementReason.ADJUSTMENT);
+  }
+
+  @Test
+  void staffCanAdjustQuantityWithoutEditingDetails() {
+    tenants.set(new TenantContext(ORGANIZATION, UUID.randomUUID(), MembershipRole.STAFF));
+    Item existing = persisted("KEEP", 0);
+    UUID id = existing.getId();
+    when(repository.findByIdAndOrganizationIdAndDeletedAtIsNull(id, ORGANIZATION))
+        .thenReturn(Optional.of(existing));
+    when(repository.saveAndFlush(any(Item.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    service.update(id, new UpdateItemRequest("KEEP", "Name", 9, new BigDecimal("3.00"), 0L), ACTOR);
+
+    assertThat(existing.getQuantityOnHand()).isEqualTo(9);
+  }
+
+  @Test
+  void staffCannotChangeItemDetails() {
+    tenants.set(new TenantContext(ORGANIZATION, UUID.randomUUID(), MembershipRole.STAFF));
+    Item existing = persisted("KEEP", 0);
+    UUID id = existing.getId();
+    when(repository.findByIdAndOrganizationIdAndDeletedAtIsNull(id, ORGANIZATION))
+        .thenReturn(Optional.of(existing));
+
+    assertThatThrownBy(
+            () ->
+                service.update(
+                    id,
+                    new UpdateItemRequest("KEEP", "Renamed", 9, new BigDecimal("3.00"), 0L),
+                    ACTOR))
+        .isInstanceOf(AccessDeniedException.class);
+    verify(repository, never()).saveAndFlush(any(Item.class));
   }
 
   @Test

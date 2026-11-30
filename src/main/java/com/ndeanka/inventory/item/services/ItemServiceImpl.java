@@ -13,7 +13,10 @@ import com.ndeanka.inventory.item.entities.StockMovementReason;
 import com.ndeanka.inventory.item.repositories.ItemRepository;
 import com.ndeanka.inventory.item.repositories.ItemSpecifications;
 import com.ndeanka.inventory.item.repositories.StockMovementRepository;
+import com.ndeanka.inventory.tenancy.AccessChecker;
+import com.ndeanka.inventory.tenancy.Permission;
 import com.ndeanka.inventory.tenancy.TenantContextHolder;
+import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +27,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,9 +42,11 @@ public class ItemServiceImpl implements ItemService {
   private final ItemRepository items;
   private final StockMovementRepository movements;
   private final TenantContextHolder tenants;
+  private final AccessChecker access;
 
   @Override
   @Transactional(readOnly = true)
+  @PreAuthorize("@access.can('ITEM_READ')")
   public ItemPage list(CatalogQuery query) {
     UUID organizationId = tenants.requireOrganizationId();
     Specification<Item> spec = ItemSpecifications.matching(query, organizationId);
@@ -72,6 +78,7 @@ public class ItemServiceImpl implements ItemService {
 
   @Override
   @Transactional(readOnly = true)
+  @PreAuthorize("@access.can('ITEM_READ')")
   @Cacheable(cacheNames = CACHE_ITEMS, key = ITEM_CACHE_KEY)
   public ItemResponse getById(UUID id) {
     return ItemResponse.from(require(id));
@@ -79,6 +86,7 @@ public class ItemServiceImpl implements ItemService {
 
   @Override
   @Transactional
+  @PreAuthorize("@access.can('ITEM_WRITE')")
   public ItemResponse create(CreateItemRequest request, String actor) {
     UUID organizationId = tenants.requireOrganizationId();
     String sku = normalizeSku(request.sku());
@@ -107,6 +115,7 @@ public class ItemServiceImpl implements ItemService {
 
   @Override
   @Transactional
+  @PreAuthorize("@access.can('ITEM_WRITE') or @access.can('STOCK_ADJUST')")
   @CacheEvict(cacheNames = CACHE_ITEMS, key = ITEM_CACHE_KEY)
   public ItemResponse update(UUID id, UpdateItemRequest request, String actor) {
     UUID organizationId = tenants.requireOrganizationId();
@@ -115,11 +124,15 @@ public class ItemServiceImpl implements ItemService {
       throw new ConflictException("Item was changed by someone else. Reload and try again.");
     }
     String sku = normalizeSku(request.sku());
+    String name = request.name().trim();
+    if (editsDetails(item, sku, name, request.unitPrice())) {
+      access.require(Permission.ITEM_WRITE);
+    }
     if (items.existsBySkuAndOrganizationIdAndIdNotAndDeletedAtIsNull(sku, organizationId, id)) {
       throw new ConflictException("SKU already exists: " + sku);
     }
     int previousQuantity = item.getQuantityOnHand();
-    item.update(sku, request.name().trim(), request.quantityOnHand(), request.unitPrice(), actor);
+    item.update(sku, name, request.quantityOnHand(), request.unitPrice(), actor);
     Item saved = items.saveAndFlush(item);
     if (saved.getQuantityOnHand() != previousQuantity) {
       movements.save(
@@ -136,9 +149,17 @@ public class ItemServiceImpl implements ItemService {
 
   @Override
   @Transactional
+  @PreAuthorize("@access.can('ITEM_WRITE')")
   @CacheEvict(cacheNames = CACHE_ITEMS, key = ITEM_CACHE_KEY)
   public void delete(UUID id, String actor) {
     require(id).delete(actor);
+  }
+
+  /** Quantity is excluded: stock adjustments need only {@code STOCK_ADJUST}. */
+  private static boolean editsDetails(Item item, String sku, String name, BigDecimal unitPrice) {
+    return !item.getSku().equals(sku)
+        || !item.getName().equals(name)
+        || item.getUnitPrice().compareTo(unitPrice) != 0;
   }
 
   private static String normalizeSku(String sku) {
