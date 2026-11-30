@@ -1,4 +1,4 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.dtos;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -118,7 +118,7 @@ public record CatalogQuery(
     }
   }
 
-  CatalogQuery onPage(int target) {
+  public CatalogQuery onPage(int target) {
     return new CatalogQuery(search, stock, minPrice, maxPrice, sort, descending, target, size);
   }
 }

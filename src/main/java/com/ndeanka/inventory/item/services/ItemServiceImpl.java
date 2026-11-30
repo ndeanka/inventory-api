@@ -1,9 +1,18 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.services;
 
 import com.ndeanka.inventory.common.ConflictException;
 import com.ndeanka.inventory.common.ResourceNotFoundException;
+import com.ndeanka.inventory.item.dtos.CatalogQuery;
+import com.ndeanka.inventory.item.dtos.CreateItemRequest;
+import com.ndeanka.inventory.item.dtos.ItemPage;
+import com.ndeanka.inventory.item.dtos.ItemResponse;
+import com.ndeanka.inventory.item.dtos.UpdateItemRequest;
+import com.ndeanka.inventory.item.entities.Item;
+import com.ndeanka.inventory.item.repositories.ItemRepository;
+import com.ndeanka.inventory.item.repositories.ItemSpecifications;
 import java.util.Locale;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
@@ -15,17 +24,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class ItemService {
+@RequiredArgsConstructor
+public class ItemServiceImpl implements ItemService {
 
   static final String CACHE_ITEMS = "items";
 
   private final ItemRepository items;
 
-  public ItemService(ItemRepository items) {
-    this.items = items;
-  }
-
-  /** Returns the requested catalog page, clamped to the last page when the request overshoots. */
+  @Override
   @Transactional(readOnly = true)
   public ItemPage list(CatalogQuery query) {
     Specification<Item> spec = ItemSpecifications.matching(query);
@@ -55,12 +61,14 @@ public class ItemService {
     return PageRequest.of(query.page() - 1, query.size(), sort);
   }
 
+  @Override
   @Transactional(readOnly = true)
   @Cacheable(cacheNames = CACHE_ITEMS, key = "#id")
   public ItemResponse getById(UUID id) {
     return ItemResponse.from(require(id));
   }
 
+  @Override
   @Transactional
   public ItemResponse create(CreateItemRequest request) {
     String sku = normalizeSku(request.sku());
@@ -71,6 +79,7 @@ public class ItemService {
     return ItemResponse.from(items.saveAndFlush(item));
   }
 
+  @Override
   @Transactional
   @CacheEvict(cacheNames = CACHE_ITEMS, key = "#id")
   public ItemResponse update(UUID id, UpdateItemRequest request) {
@@ -89,6 +98,7 @@ public class ItemService {
     return ItemResponse.from(items.saveAndFlush(item));
   }
 
+  @Override
   @Transactional
   @CacheEvict(cacheNames = CACHE_ITEMS, key = "#id")
   public void delete(UUID id) {

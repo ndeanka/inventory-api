@@ -1,6 +1,6 @@
 package com.ndeanka.inventory.config;
 
-import com.ndeanka.inventory.item.ItemResponse;
+import com.ndeanka.inventory.item.dtos.ItemResponse;
 import java.time.Duration;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;

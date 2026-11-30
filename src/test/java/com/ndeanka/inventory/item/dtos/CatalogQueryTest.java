@@ -1,9 +1,9 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.dtos;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ndeanka.inventory.item.CatalogQuery.SortColumn;
-import com.ndeanka.inventory.item.CatalogQuery.StockFilter;
+import com.ndeanka.inventory.item.dtos.CatalogQuery.SortColumn;
+import com.ndeanka.inventory.item.dtos.CatalogQuery.StockFilter;
 import org.junit.jupiter.api.Test;
 
 class CatalogQueryTest {

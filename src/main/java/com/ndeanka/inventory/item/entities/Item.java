@@ -1,4 +1,4 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.entities;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,7 +12,12 @@ import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "items")
 public class Item {
@@ -43,9 +48,6 @@ public class Item {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
-  protected Item() {
-  }
-
   public Item(String sku, String name, int quantityOnHand, BigDecimal unitPrice) {
     this.sku = sku;
     this.name = name;
@@ -63,38 +65,6 @@ public class Item {
   @PreUpdate
   void onUpdate() {
     updatedAt = Instant.now();
-  }
-
-  public UUID getId() {
-    return id;
-  }
-
-  public long getVersion() {
-    return version;
-  }
-
-  public String getSku() {
-    return sku;
-  }
-
-  public String getName() {
-    return name;
-  }
-
-  public int getQuantityOnHand() {
-    return quantityOnHand;
-  }
-
-  public BigDecimal getUnitPrice() {
-    return unitPrice;
-  }
-
-  public Instant getCreatedAt() {
-    return createdAt;
-  }
-
-  public Instant getUpdatedAt() {
-    return updatedAt;
   }
 
   public void changeSku(String sku) {

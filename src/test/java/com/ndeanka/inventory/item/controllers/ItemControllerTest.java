@@ -1,4 +1,4 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -18,6 +18,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ndeanka.inventory.common.ConflictException;
 import com.ndeanka.inventory.config.GlobalExceptionHandler;
+import com.ndeanka.inventory.item.dtos.CatalogQuery;
+import com.ndeanka.inventory.item.dtos.ItemPage;
+import com.ndeanka.inventory.item.dtos.ItemResponse;
+import com.ndeanka.inventory.item.dtos.UpdateItemRequest;
+import com.ndeanka.inventory.item.entities.Item;
+import com.ndeanka.inventory.item.services.ItemService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;

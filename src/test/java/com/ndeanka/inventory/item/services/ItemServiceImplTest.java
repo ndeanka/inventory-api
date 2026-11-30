@@ -1,4 +1,4 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -8,6 +8,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.ndeanka.inventory.common.ConflictException;
+import com.ndeanka.inventory.item.dtos.CatalogQuery;
+import com.ndeanka.inventory.item.dtos.CreateItemRequest;
+import com.ndeanka.inventory.item.dtos.ItemPage;
+import com.ndeanka.inventory.item.dtos.ItemResponse;
+import com.ndeanka.inventory.item.dtos.UpdateItemRequest;
+import com.ndeanka.inventory.item.entities.Item;
+import com.ndeanka.inventory.item.repositories.ItemRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -27,13 +34,13 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
-class ItemServiceTest {
+class ItemServiceImplTest {
 
   @Mock
   private ItemRepository repository;
 
   @InjectMocks
-  private ItemService service;
+  private ItemServiceImpl service;
 
   private static Item persisted(String sku, long version) {
     Item item = new Item(sku, "Name", 2, new BigDecimal("3.00"));

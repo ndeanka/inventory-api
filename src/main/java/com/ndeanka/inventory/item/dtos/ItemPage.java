@@ -1,4 +1,4 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.dtos;
 
 import java.util.List;
 

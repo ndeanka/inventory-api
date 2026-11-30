@@ -1,5 +1,6 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.repositories;
 
+import com.ndeanka.inventory.item.entities.Item;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;

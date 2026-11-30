@@ -1,9 +1,14 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ndeanka.inventory.PostgresTestConfig;
+import com.ndeanka.inventory.item.dtos.CatalogQuery;
+import com.ndeanka.inventory.item.dtos.ItemPage;
+import com.ndeanka.inventory.item.dtos.ItemResponse;
+import com.ndeanka.inventory.item.entities.Item;
+import com.ndeanka.inventory.item.repositories.ItemRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,11 +29,11 @@ class ItemCatalogQueryTest {
   @Autowired
   private ItemRepository repository;
 
-  private ItemService service;
+  private ItemServiceImpl service;
 
   @BeforeEach
   void seed() {
-    service = new ItemService(repository);
+    service = new ItemServiceImpl(repository);
     repository.saveAndFlush(new Item("AMX-500", "Amoxicillin 500mg", 120, new BigDecimal("4.50")));
     repository.saveAndFlush(new Item("IBU-200", "Ibuprofen 200mg", 3, new BigDecimal("1.25")));
     repository.saveAndFlush(new Item("PCM-500", "Paracetamol 500mg", 0, new BigDecimal("0.80")));

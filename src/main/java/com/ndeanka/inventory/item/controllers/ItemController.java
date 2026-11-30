@@ -1,10 +1,17 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.controllers;
 
+import com.ndeanka.inventory.item.dtos.CatalogQuery;
+import com.ndeanka.inventory.item.dtos.CreateItemRequest;
+import com.ndeanka.inventory.item.dtos.ItemPage;
+import com.ndeanka.inventory.item.dtos.ItemResponse;
+import com.ndeanka.inventory.item.dtos.UpdateItemRequest;
+import com.ndeanka.inventory.item.services.ItemService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,15 +26,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/v1/items")
 @Tag(name = "Items", description = "Inventory catalog")
 public class ItemController {
 
   private final ItemService items;
-
-  public ItemController(ItemService items) {
-    this.items = items;
-  }
 
   @GetMapping
   @Operation(

@@ -1,19 +1,21 @@
-package com.ndeanka.inventory.item;
+package com.ndeanka.inventory.item.repositories;
 
+import com.ndeanka.inventory.item.dtos.CatalogQuery;
+import com.ndeanka.inventory.item.entities.Item;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.data.jpa.domain.Specification;
 
-final class ItemSpecifications {
+public final class ItemSpecifications {
 
   private static final char LIKE_ESCAPE = '\\';
 
   private ItemSpecifications() {
   }
 
-  static Specification<Item> matching(CatalogQuery query) {
+  public static Specification<Item> matching(CatalogQuery query) {
     List<Specification<Item>> parts = new ArrayList<>();
     if (!query.search().isEmpty()) {
       parts.add(search(query.search()));
