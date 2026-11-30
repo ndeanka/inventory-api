@@ -143,7 +143,7 @@ class ItemControllerTest {
   }
 
   @Test
-  void updatePassesSkuFromTheAdminForm() throws Exception {
+  void patchPassesSkuFromTheAdminForm() throws Exception {
     UUID id = UUID.randomUUID();
     Instant now = Instant.parse("2026-01-15T10:00:00Z");
     when(items.update(eq(id), any(), any()))
@@ -152,7 +152,7 @@ class ItemControllerTest {
 
     mockMvc
         .perform(
-            put("/api/v1/items/{id}", id)
+            patch("/api/v1/items/{id}", id)
                 .principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -178,7 +178,7 @@ class ItemControllerTest {
   void updateWithoutVersionIsRejected() throws Exception {
     mockMvc
         .perform(
-            put("/api/v1/items/{id}", UUID.randomUUID())
+            patch("/api/v1/items/{id}", UUID.randomUUID())
                 .principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
@@ -227,7 +227,7 @@ class ItemControllerTest {
 
   @Test
   void unsupportedMethodReturnsMethodNotAllowed() throws Exception {
-    mockMvc.perform(patch("/api/v1/items/{id}", UUID.randomUUID()))
+    mockMvc.perform(put("/api/v1/items/{id}", UUID.randomUUID()))
         .andExpect(status().isMethodNotAllowed());
   }
 
@@ -255,7 +255,7 @@ class ItemControllerTest {
 
     mockMvc
         .perform(
-            put("/api/v1/items/{id}", UUID.randomUUID())
+            patch("/api/v1/items/{id}", UUID.randomUUID())
                 .principal(ACTOR)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(

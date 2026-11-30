@@ -50,7 +50,7 @@ All `/api/**` routes require HTTP Basic auth. Interactive docs: `/swagger-ui.htm
 | `GET` | `/api/v1/items` | Search / filter / sort / page (below) |
 | `GET` | `/api/v1/items/{id}` | Cached in Redis (5m TTL) |
 | `POST` | `/api/v1/items` | Create (`201` + `Location`) |
-| `PUT` | `/api/v1/items/{id}` | Update; send the `version` you loaded |
+| `PATCH` | `/api/v1/items/{id}` | Update; send the `version` you loaded |
 | `DELETE` | `/api/v1/items/{id}` | Delete |
 
 ### Catalog query

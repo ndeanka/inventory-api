@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -64,7 +64,7 @@ public class ItemController {
     return ResponseEntity.created(URI.create("/api/v1/items/" + created.id())).body(created);
   }
 
-  @PutMapping("/{id}")
+  @PatchMapping("/{id}")
   @Operation(summary = "Update an item; 409 on a duplicate SKU or stale version")
   public ItemResponse update(
       @PathVariable UUID id,

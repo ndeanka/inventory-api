@@ -5,8 +5,8 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -123,7 +123,7 @@ class InventoryApiTest {
 
     mockMvc
         .perform(
-            put("/api/v1/items/{id}", id)
+            patch("/api/v1/items/{id}", id)
                 .with(AUTH)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body("VER-1", 0).replace("\"quantityOnHand\": 5", "\"quantityOnHand\": 6")))
@@ -132,7 +132,7 @@ class InventoryApiTest {
 
     mockMvc
         .perform(
-            put("/api/v1/items/{id}", id)
+            patch("/api/v1/items/{id}", id)
                 .with(AUTH)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body("VER-1", 0)))
