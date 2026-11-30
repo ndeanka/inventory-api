@@ -2,7 +2,6 @@ package com.ndeanka.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -20,18 +19,8 @@ import org.springframework.http.MediaType;
 class InventoryApiTest extends AbstractApiTest {
 
   @Test
-  void requestsWithoutCredentialsAreRejectedWithoutABrowserPrompt() throws Exception {
-    mockMvc
-        .perform(get(ITEMS))
-        .andExpect(status().isUnauthorized())
-        .andExpect(header().doesNotExist("WWW-Authenticate"));
-  }
-
-  @Test
-  void wrongCredentialsAreRejected() throws Exception {
-    mockMvc
-        .perform(get(ITEMS).with(httpBasic(DEMO_USER, "wrong")))
-        .andExpect(status().isUnauthorized());
+  void requestsWithoutATokenAreRejected() throws Exception {
+    mockMvc.perform(get(ITEMS)).andExpect(status().isUnauthorized());
   }
 
   @Test
@@ -53,7 +42,7 @@ class InventoryApiTest extends AbstractApiTest {
     newOrganization();
 
     mockMvc
-        .perform(get(ITEMS).with(httpBasic(DEMO_USER, DEMO_PASSWORD)))
+        .perform(get(ITEMS).with(signedIn()))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("X-Organization-Id header is required"));
   }
@@ -63,7 +52,7 @@ class InventoryApiTest extends AbstractApiTest {
     mockMvc
         .perform(
             get(ITEMS)
-                .with(httpBasic(DEMO_USER, DEMO_PASSWORD))
+                .with(signedIn())
                 .header(TenantResolutionFilter.ORGANIZATION_HEADER, "not-a-uuid"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("X-Organization-Id must be a UUID"));
@@ -224,8 +213,8 @@ class InventoryApiTest extends AbstractApiTest {
         .satisfies(
             item -> {
               assertThat(item.isDeleted()).isTrue();
-              assertThat(item.getDeletedBy()).isEqualTo(DEMO_USER);
-              assertThat(item.getCreatedBy()).isEqualTo(DEMO_USER);
+              assertThat(item.getDeletedBy()).isEqualTo(actorSubject);
+              assertThat(item.getCreatedBy()).isEqualTo(actorSubject);
             });
     create(organization, "soft-1");
   }

@@ -5,5 +5,6 @@ spring:
 
 app:
   security:
-    username: demo
-    password: demo
+    jwt:
+      issuer: https://test-issuer.example/
+      audience: https://api.test.example

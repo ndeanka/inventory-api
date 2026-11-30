@@ -17,7 +17,7 @@ Not client code — a clean reference for inventory-style domain work (SKU, stoc
 | Redis cache on `GET /items/{id}` | Hot reads stay cheap; writes evict. A Redis outage degrades to database reads |
 | `open-in-view: false` | Controllers never accidentally trigger lazy loads mid-response |
 | Typed DTOs + validation | API contract stays clear; bad payloads fail at the edge |
-| HTTP Basic, authenticated by default | Only health/info and API docs are public; no credentials are baked into the repo |
+| Bearer JWT from the identity provider (Auth0), authenticated by default | Only health/info and API docs are public; the API validates issuer and audience on every token |
 
 ## Run locally
 
@@ -35,7 +35,7 @@ The API shares `jsc-postgres` (port 5436, database `inventory`) and `jsc-redis` 
 
 API: `http://localhost:8080` (override with `API_PORT`) · Health: `/actuator/health` · Docs: `/swagger-ui.html`
 
-Compose sets demo credentials `demo` / `demo`; copy `.env.example` to `.env` to change them.
+Compose reads `APP_SECURITY_JWT_ISSUER` and `APP_SECURITY_JWT_AUDIENCE` from `.env` (copy `.env.example`). The issuer must match the token's `iss` claim exactly, including the trailing slash.
 
 ### App on the host, infrastructure in Docker
 
@@ -47,7 +47,7 @@ cp application-local.example.yml application-local.yml   # gitignored; edit port
 
 Set `application-local.yml` to the `localhost:5436` database as in the example. The example connects as `inventory_app` and migrates as `inventory`.
 
-`application-local.yml` is read from the working directory. Without it, set `DATABASE_PASSWORD`, `API_PASSWORD` (and optionally `DATABASE_URL`, `DATABASE_USER`, `API_USERNAME`, `REDIS_HOST`, `REDIS_PORT`) as environment variables.
+`application-local.yml` is read from the working directory. Without it, set `DATABASE_PASSWORD`, `APP_SECURITY_JWT_ISSUER` and `APP_SECURITY_JWT_AUDIENCE` (and optionally `DATABASE_URL`, `DATABASE_USER`, `REDIS_HOST`, `REDIS_PORT`) as environment variables.
 
 ### Redis in production
 
@@ -57,7 +57,9 @@ Set `application-local.yml` to the `localhost:5436` database as in the example. 
 
 ## API
 
-All `/api/**` routes require HTTP Basic auth. Interactive docs: `/swagger-ui.html`, spec: `/v3/api-docs`.
+All `/api/**` routes require `Authorization: Bearer <access token>` from the identity provider. Interactive docs: `/swagger-ui.html`, spec: `/v3/api-docs`.
+
+Until invitations ship, a signed-in user can only call the API after a row exists in `users` (matching the token's `sub`) with an `ACTIVE` membership in an organization.
 
 Each `/api/**` request is scoped to one organization. Send `X-Organization-Id: <uuid>`. If the user belongs to exactly one organization, the header can be omitted. A request for an organization the user does not belong to returns `403`. Roles: `OWNER` and `MANAGER` manage items and stock, `PHARMACIST` manages items and stock, `STAFF` adjusts stock only, `VIEWER` reads. A role that lacks the permission gets `403`. The app connects as the non-owner role `inventory_app`, and PostgreSQL row-level security enforces the isolation as a second layer.
 | Method | Path | Notes |
@@ -87,7 +89,7 @@ Response: `{ "items": [...], "page": 1, "size": 10, "total": 42 }`.
 ### Example
 
 ```bash
-curl -s -u demo:demo -X POST http://localhost:8080/api/v1/items \
+curl -s -H "Authorization: Bearer $TOKEN" -H "X-Organization-Id: $ORG" -X POST http://localhost:8080/api/v1/items \
   -H 'Content-Type: application/json' \
   -d '{
     "sku": "SKU-100",
@@ -96,7 +98,7 @@ curl -s -u demo:demo -X POST http://localhost:8080/api/v1/items \
     "unitPrice": 4.50
   }'
 
-curl -s -u demo:demo 'http://localhost:8080/api/v1/items?q=amox&stock=in&sort=unitPrice&dir=desc'
+curl -s -H "Authorization: Bearer $TOKEN" -H "X-Organization-Id: $ORG" 'http://localhost:8080/api/v1/items?q=amox&stock=in&sort=unitPrice&dir=desc'
 ```
 
 ### Errors
@@ -104,7 +106,7 @@ curl -s -u demo:demo 'http://localhost:8080/api/v1/items?q=amox&stock=in&sort=un
 | Status | When |
 | :--- | :--- |
 | `400` | Validation failure (with field details), malformed JSON, invalid id |
-| `401` | Missing or wrong credentials |
+| `401` | Missing, expired, or wrong-audience token |
 | `404` | Unknown item or path |
 | `405` / `415` | Unsupported method / media type |
 | `409` | Duplicate SKU, or the item changed since it was loaded (stale `version`) |

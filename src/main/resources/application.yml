@@ -45,7 +45,8 @@ logging:
 
 app:
   security:
-    username: ${API_USERNAME:demo}
-    password: ${API_PASSWORD}
+    jwt:
+      issuer: ${APP_SECURITY_JWT_ISSUER}
+      audience: ${APP_SECURITY_JWT_AUDIENCE}
   cache:
     items-ttl: PT30S

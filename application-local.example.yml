@@ -10,5 +10,6 @@ spring:
 
 app:
   security:
-    username: demo
-    password: demo
+    jwt:
+      issuer: https://YOUR_TENANT.us.auth0.com/
+      audience: https://api.inventory.example

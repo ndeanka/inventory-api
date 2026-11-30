@@ -20,8 +20,8 @@ services:
       DATABASE_OWNER_PASSWORD: inventory
       REDIS_HOST: jsc-redis
       REDIS_PORT: 6379
-      API_USERNAME: ${API_USERNAME:-demo}
-      API_PASSWORD: ${API_PASSWORD:-demo}
+      APP_SECURITY_JWT_ISSUER: ${APP_SECURITY_JWT_ISSUER:?set APP_SECURITY_JWT_ISSUER in .env}
+      APP_SECURITY_JWT_AUDIENCE: ${APP_SECURITY_JWT_AUDIENCE:?set APP_SECURITY_JWT_AUDIENCE in .env}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/liveness | grep -q UP"]
       interval: 10s
