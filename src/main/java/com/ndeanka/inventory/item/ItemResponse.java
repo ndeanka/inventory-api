@@ -10,6 +10,7 @@ public record ItemResponse(
     String name,
     int quantityOnHand,
     BigDecimal unitPrice,
+    long version,
     Instant createdAt,
     Instant updatedAt) {
 
@@ -20,6 +21,7 @@ public record ItemResponse(
         item.getName(),
         item.getQuantityOnHand(),
         item.getUnitPrice(),
+        item.getVersion(),
         item.getCreatedAt(),
         item.getUpdatedAt());
   }

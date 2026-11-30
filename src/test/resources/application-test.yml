@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    password: test
+  data:
+    redis:
+      port: 6399
+
+app:
+  security:
+    username: test
+    password: test

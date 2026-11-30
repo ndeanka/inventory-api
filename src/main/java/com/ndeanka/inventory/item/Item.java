@@ -2,10 +2,13 @@ package com.ndeanka.inventory.item;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -15,7 +18,12 @@ import java.util.UUID;
 public class Item {
 
   @Id
+  @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
+
+  @Version
+  @Column(nullable = false)
+  private long version;
 
   @Column(nullable = false, unique = true, length = 64)
   private String sku;
@@ -39,7 +47,6 @@ public class Item {
   }
 
   public Item(String sku, String name, int quantityOnHand, BigDecimal unitPrice) {
-    this.id = UUID.randomUUID();
     this.sku = sku;
     this.name = name;
     this.quantityOnHand = quantityOnHand;
@@ -60,6 +67,10 @@ public class Item {
 
   public UUID getId() {
     return id;
+  }
+
+  public long getVersion() {
+    return version;
   }
 
   public String getSku() {
@@ -84,6 +95,10 @@ public class Item {
 
   public Instant getUpdatedAt() {
     return updatedAt;
+  }
+
+  public void changeSku(String sku) {
+    this.sku = sku;
   }
 
   public void rename(String name) {
